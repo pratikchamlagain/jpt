@@ -1,0 +1,1055 @@
+const { 
+  User, 
+  Service, 
+  Booking, 
+  Review, 
+  Payment, 
+  TechnicianServiceArea,
+  TechnicianAvailability,
+  TechnicianDocument,
+  Conversation,
+  Message,
+  Notification,
+  sequelize 
+} = require('../models');
+const { Op } = require('sequelize');
+const bcrypt = require('bcryptjs');
+const NotificationService = require('../utils/notifications');
+const { sendEmail } = require('../utils/emailService');
+
+// @desc    Get dashboard statistics
+// @route   GET /api/admin/stats
+exports.getDashboardStats = async (req, res) => {
+  try {
+    const totalJobs = await Booking.count();
+    const activeTechnicians = await User.count({ 
+      where: { role: 'technician', is_active: true } 
+    });
+    const pendingJobs = await Booking.count({ 
+      where: { status: 'pending' } 
+    });
+    
+    const currentMonth = new Date();
+    currentMonth.setDate(1);
+    currentMonth.setHours(0, 0, 0, 0);
+    
+    const monthlyRevenue = await Payment.sum('platform_fee', {
+      where: {
+        status: 'completed',
+        created_at: {
+          [Op.gte]: currentMonth
+        }
+      }
+    }) || 0;
+
+    res.json({
+      success: true,
+      data: {
+        totalJobs,
+        activeTechnicians,
+        pendingJobs,
+        monthlyRevenue: parseFloat(monthlyRevenue).toFixed(2)
+      }
+    });
+  } catch (error) {
+    console.error('Get stats error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching statistics',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Get all users
+// @route   GET /api/admin/users
+exports.getAllUsers = async (req, res) => {
+  try {
+    const { role, search, page = 1, limit = 10 } = req.query;
+    
+    const whereClause = {};
+    if (role) whereClause.role = role;
+    if (search) {
+      whereClause[Op.or] = [
+        { name: { [Op.iLike]: `%${search}%` } },
+        { email: { [Op.iLike]: `%${search}%` } }
+      ];
+    }
+
+    const offset = (page - 1) * limit;
+    
+    const { count, rows } = await User.findAndCountAll({
+      where: whereClause,
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['created_at', 'DESC']],
+      attributes: { exclude: ['password'] }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        users: rows,
+        pagination: {
+          total: count,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(count / limit)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get users error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching users',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Get user by ID
+// @route   GET /api/admin/users/:id
+exports.getUserById = async (req, res) => {
+  try {
+    const user = await User.findByPk(req.params.id, {
+      attributes: { exclude: ['password'] }
+    });
+
+    if (!user) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'User not found' 
+      });
+    }
+
+    res.json({
+      success: true,
+      data: user
+    });
+  } catch (error) {
+    console.error('Get user error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching user',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Update user
+// @route   PUT /api/admin/users/:id
+exports.updateUser = async (req, res) => {
+  try {
+    const { name, email, phone, address, is_active, role } = req.body;
+    
+    const user = await User.findByPk(req.params.id);
+    if (!user) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'User not found' 
+      });
+    }
+
+    await user.update({
+      name: name || user.name,
+      email: email || user.email,
+      phone: phone || user.phone,
+      address: address || user.address,
+      is_active: is_active !== undefined ? is_active : user.is_active,
+      role: role || user.role
+    });
+
+    res.json({
+      success: true,
+      message: 'User updated successfully',
+      data: user
+    });
+  } catch (error) {
+    console.error('Update user error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error updating user',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Delete user
+// @route   DELETE /api/admin/users/:id
+exports.deleteUser = async (req, res) => {
+  try {
+    const user = await User.findByPk(req.params.id);
+    if (!user) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'User not found' 
+      });
+    }
+
+    await user.destroy();
+
+    res.json({
+      success: true,
+      message: 'User deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete user error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error deleting user',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Get all technicians
+// @route   GET /api/admin/technicians
+exports.getAllTechnicians = async (req, res) => {
+  try {
+    const technicians = await User.findAll({
+      where: { role: 'technician' },
+      include: [
+        {
+          model: Service,
+          as: 'services',
+          attributes: ['id', 'name', 'icon'],
+          through: { attributes: [] }
+        },
+        {
+          model: TechnicianServiceArea,
+          as: 'serviceAreas',
+          attributes: ['id', 'city', 'district', 'postal_code']
+        },
+        {
+          model: TechnicianAvailability,
+          as: 'availability',
+          attributes: ['id', 'day_of_week', 'start_time', 'end_time', 'is_available']
+        },
+        {
+          model: TechnicianDocument,
+          as: 'documents',
+          attributes: ['id', 'document_type', 'verified', 'expiry_date']
+        }
+      ],
+      attributes: { exclude: ['password'] },
+      order: [['rating', 'DESC']]
+    });
+
+    res.json({
+      success: true,
+      data: technicians
+    });
+  } catch (error) {
+    console.error('Get technicians error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching technicians',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Get technicians by service
+// @route   GET /api/admin/technicians/service/:serviceId
+exports.getTechniciansByService = async (req, res) => {
+  try {
+    const technicians = await User.findAll({
+      where: { role: 'technician', is_active: true },
+      include: [
+        {
+          model: Service,
+          as: 'services',
+          where: { id: req.params.serviceId },
+          attributes: ['id', 'name', 'icon'],
+          through: { attributes: [] }
+        }
+      ],
+      attributes: { exclude: ['password'] }
+    });
+
+    res.json({
+      success: true,
+      data: technicians
+    });
+  } catch (error) {
+    console.error('Get technicians by service error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching technicians',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Create new technician (UPDATED with notification)
+// @route   POST /api/admin/technicians
+exports.createTechnician = async (req, res) => {
+  try {
+    const { 
+      name, 
+      email, 
+      password, 
+      phone, 
+      address, 
+      bank_name, 
+      account_number, 
+      account_holder_name 
+    } = req.body;
+
+    const services = JSON.parse(req.body.services || '[]');
+    const adminId = req.user.id; // Admin who is creating
+
+    console.log('📥 Received technician data:', { 
+      name, email, phone, services, bank_name, account_number 
+    });
+
+    const existingUser = await User.findOne({ where: { email } });
+    if (existingUser) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Email already exists' 
+      });
+    }
+
+    let profile_image = null;
+    if (req.file) {
+      profile_image = `/uploads/${req.file.filename}`;
+    }
+
+    const temporaryPassword = password || 'Technician@123';
+
+    const technician = await User.create({
+      name,
+      email,
+      password: temporaryPassword,
+      phone,
+      address,
+      role: 'technician',
+      is_verified: true,
+      is_active: true,
+      profile_image,
+      bank_name,
+      account_number,
+      account_holder_name
+    });
+
+    try {
+      const loginUrl = `${process.env.CLIENT_URL || 'http://localhost:5173'}/login`;
+
+      await sendEmail({
+        to: email,
+        subject: 'Welcome to Fixly - Your Technician Account Details',
+        html: `
+          <p>Dear ${name},</p>
+          <p>You have been registered as a technician on Fixly!</p>
+          <p><strong>Login Details:</strong><br />
+          Email: ${email}<br />
+          Password: ${temporaryPassword}</p>
+          <p>Please change your password after first login for security.</p>
+          <p>Login here: <a href="${loginUrl}">${loginUrl}</a></p>
+          <p>Best regards,<br />
+          Fixly Admin Team</p>
+        `,
+        text: `Dear ${name},\n\nYou have been registered as a technician on Fixly!\n\nLogin Details:\nEmail: ${email}\nPassword: ${temporaryPassword}\n\nPlease change your password after first login for security.\n\nLogin here: ${loginUrl}\n\nBest regards,\nFixly Admin Team`
+      });
+
+      console.log("Welcome email sent to " + email);
+    } catch (emailError) {
+      console.error('Failed to send welcome email:', emailError.message);
+    }
+
+    console.log('✅ Technician created → ID:', technician.id);
+
+    if (services && Array.isArray(services) && services.length > 0) {
+      console.log('🔗 Assigning services:', services);
+      await technician.setServices(services);
+      console.log('✅ Services assigned');
+    }
+
+    // 🔔 Notify admin that a new technician was hired
+    await NotificationService.technicianHired(adminId, name);
+
+    const technicianWithServices = await User.findByPk(technician.id, {
+      include: [{
+        model: Service,
+        as: 'services',
+        attributes: ['id', 'name', 'icon'],
+        through: { attributes: [] }
+      }],
+      attributes: { exclude: ['password'] }
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Technician created successfully',
+      data: technicianWithServices
+    });
+  } catch (error) {
+    console.error('❌ Create technician error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error creating technician',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Update technician status
+// @route   PUT /api/admin/technicians/:id/status
+exports.updateTechnicianStatus = async (req, res) => {
+  try {
+    const { is_active } = req.body;
+    const adminId = req.user.id;
+    
+    const technician = await User.findOne({
+      where: { id: req.params.id, role: 'technician' }
+    });
+
+    if (!technician) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Technician not found' 
+      });
+    }
+
+    await technician.update({ is_active });
+
+    // Send notification to admin
+    if (is_active) {
+      await NotificationService.technicianActivated(adminId, technician.name);
+    } else {
+      await NotificationService.technicianDeactivated(adminId, technician.name);
+    }
+
+    res.json({
+      success: true,
+      message: 'Technician status updated successfully',
+      data: technician
+    });
+  } catch (error) {
+    console.error('Update technician status error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error updating technician status',
+      error: error.message 
+    });
+  }
+};
+
+// ... (your other existing functions remain unchanged: getAllBookings, getBookingById, updateBookingStatus, getAllServices, createService, updateService, deleteService, getRevenueStats, getMonthlyRevenue, getAllReviews, deleteReview, updateBooking)
+
+// ────────────────────────────────────────────────
+// UPDATED & NEW FUNCTIONS BELOW
+// ────────────────────────────────────────────────
+
+// @desc    Update admin profile (with notification)
+// @route   PUT /api/admin/profile
+exports.updateProfile = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { name, email, phone } = req.body;
+    console.log('📝 Updating profile for user:', userId);
+    console.log('📥 Data received:', { name, email, phone });
+
+    const user = await User.findByPk(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    let profile_image = user.profile_image;
+    if (req.file) {
+      profile_image = `/uploads/${req.file.filename}`;
+      console.log('📷 New profile image:', profile_image);
+    }
+
+    await user.update({
+      name: name || user.name,
+      email: email || user.email,
+      phone: phone || user.phone,
+      profile_image
+    });
+
+    // 🔔 Send notification
+    await NotificationService.profileUpdated(userId, name || user.name);
+
+    console.log('✅ Profile updated successfully');
+
+    const userData = user.toJSON();
+    delete userData.password;
+
+    res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: userData
+    });
+  } catch (error) {
+    console.error('❌ Update profile error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error updating profile',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Change admin password (with notification)
+// @route   PUT /api/admin/change-password
+exports.changePassword = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { currentPassword, newPassword } = req.body;
+    console.log('🔐 Changing password for user:', userId);
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and new password are required'
+      });
+    }
+
+    const user = await User.findByPk(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    const isMatch = await bcrypt.compare(currentPassword, user.password);
+    if (!isMatch) {
+      console.log('❌ Current password incorrect');
+      return res.status(400).json({
+        success: false,
+        message: 'Current password is incorrect'
+      });
+    }
+
+    user.password = newPassword;
+    await user.save();
+
+    // 🔔 Send notification
+    await NotificationService.passwordChanged(userId, user.name);
+
+    console.log('✅ Password changed successfully');
+
+    res.json({
+      success: true,
+      message: 'Password changed successfully'
+    });
+  } catch (error) {
+    console.error('❌ Change password error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error changing password',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Get admin/technician notifications
+// @route   GET /api/admin/notifications
+exports.getNotifications = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const limit = parseInt(req.query.limit) || 20;
+
+    const notifications = await NotificationService.getUserNotifications(userId, limit);
+
+    res.json({
+      success: true,
+      data: notifications
+    });
+  } catch (error) {
+    console.error('❌ Get notifications error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error fetching notifications',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Mark a single notification as read
+// @route   PUT /api/admin/notifications/:id/read
+exports.markNotificationRead = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    await NotificationService.markAsRead(id);
+
+    res.json({
+      success: true,
+      message: 'Notification marked as read'
+    });
+  } catch (error) {
+    console.error('❌ Mark notification read error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error marking notification as read',
+      error: error.message
+    });
+  }
+};
+
+// @desc    Mark all notifications as read for current user
+// @route   PUT /api/admin/notifications/read-all
+exports.markAllNotificationsRead = async (req, res) => {
+  try {
+    const userId = req.user.id;
+
+    await NotificationService.markAllAsRead(userId);
+
+    res.json({
+      success: true,
+      message: 'All notifications marked as read'
+    });
+  } catch (error) {
+    console.error('❌ Mark all notifications read error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Error marking all notifications as read',
+      error: error.message
+    });
+  }
+};
+
+// ────────────────────────────────────────────────
+// BOOKINGS/JOBS MANAGEMENT
+// ────────────────────────────────────────────────
+
+// @desc    Get all bookings
+// @route   GET /api/admin/bookings
+exports.getAllBookings = async (req, res) => {
+  try {
+    const { status, search, page = 1, limit = 10 } = req.query;
+    
+    const whereClause = {};
+    if (status) whereClause.status = status;
+    if (search) {
+      whereClause[Op.or] = [
+        { id: { [Op.iLike]: `%${search}%` } }
+      ];
+    }
+
+    const offset = (page - 1) * limit;
+    
+    const { count, rows } = await Booking.findAndCountAll({
+      where: whereClause,
+      include: [
+        { model: User, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] },
+        { model: User, as: 'technician', attributes: ['id', 'name', 'email', 'phone'] },
+        { model: Service, attributes: ['id', 'name'] }
+      ],
+      limit: parseInt(limit),
+      offset: parseInt(offset),
+      order: [['created_at', 'DESC']]
+    });
+
+    res.json({
+      success: true,
+      data: {
+        bookings: rows,
+        pagination: {
+          total: count,
+          page: parseInt(page),
+          limit: parseInt(limit),
+          totalPages: Math.ceil(count / limit)
+        }
+      }
+    });
+  } catch (error) {
+    console.error('Get bookings error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching bookings',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Get booking by ID
+// @route   GET /api/admin/bookings/:id
+exports.getBookingById = async (req, res) => {
+  try {
+    const booking = await Booking.findByPk(req.params.id, {
+      include: [
+        { model: User, as: 'customer', attributes: ['id', 'name', 'email', 'phone', 'address'] },
+        { model: User, as: 'technician', attributes: ['id', 'name', 'email', 'phone'] },
+        { model: Service, attributes: ['id', 'name', 'price'] },
+        { model: Payment, attributes: ['id', 'amount', 'status', 'payment_method'] }
+      ]
+    });
+
+    if (!booking) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Booking not found' 
+      });
+    }
+
+    res.json({
+      success: true,
+      data: booking
+    });
+  } catch (error) {
+    console.error('Get booking error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching booking',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Update booking status
+// @route   PUT /api/admin/bookings/:id/status
+exports.updateBookingStatus = async (req, res) => {
+  try {
+    const { status } = req.body;
+    const adminId = req.user.id;
+    
+    const booking = await Booking.findByPk(req.params.id, {
+      include: [
+        { model: User, as: 'customer' },
+        { model: User, as: 'technician' }
+      ]
+    });
+
+    if (!booking) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Booking not found' 
+      });
+    }
+
+    const oldStatus = booking.status;
+    await booking.update({ status });
+
+    // Send notifications based on status change
+    if (status === 'completed' && oldStatus !== 'completed') {
+      await NotificationService.jobCompleted(adminId, booking.id, booking.technician?.name || 'Technician');
+    } else if (status === 'in_progress' && oldStatus !== 'in_progress') {
+      await NotificationService.jobInProgress(adminId, booking.id, booking.technician?.name || 'Technician');
+    } else if (status === 'cancelled' && oldStatus !== 'cancelled') {
+      await NotificationService.jobCancelled(adminId, booking.id, 'Admin cancelled job');
+    }
+
+    res.json({
+      success: true,
+      message: 'Booking status updated successfully',
+      data: booking
+    });
+  } catch (error) {
+    console.error('Update booking status error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error updating booking status',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Update booking
+// @route   PUT /api/admin/bookings/:id
+exports.updateBooking = async (req, res) => {
+  try {
+    const { technician_id, notes, scheduled_date } = req.body;
+    
+    const booking = await Booking.findByPk(req.params.id);
+    if (!booking) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Booking not found' 
+      });
+    }
+
+    await booking.update({
+      technician_id: technician_id || booking.technician_id,
+      notes: notes || booking.notes,
+      scheduled_date: scheduled_date || booking.scheduled_date
+    });
+
+    res.json({
+      success: true,
+      message: 'Booking updated successfully',
+      data: booking
+    });
+  } catch (error) {
+    console.error('Update booking error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error updating booking',
+      error: error.message 
+    });
+  }
+};
+
+// ────────────────────────────────────────────────
+// SERVICES MANAGEMENT
+// ────────────────────────────────────────────────
+
+// @desc    Get all services
+// @route   GET /api/admin/services
+exports.getAllServices = async (req, res) => {
+  try {
+    const services = await Service.findAll({
+      order: [['name', 'ASC']]
+    });
+
+    res.json({
+      success: true,
+      data: services
+    });
+  } catch (error) {
+    console.error('Get services error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching services',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Create service
+// @route   POST /api/admin/services
+exports.createService = async (req, res) => {
+  try {
+    const { name, description, base_price, icon, category } = req.body;
+
+    const service = await Service.create({
+      name,
+      description,
+      base_price,
+      icon,
+      category
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'Service created successfully',
+      data: service
+    });
+  } catch (error) {
+    console.error('Create service error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error creating service',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Update service
+// @route   PUT /api/admin/services/:id
+exports.updateService = async (req, res) => {
+  try {
+    const { name, description, base_price, icon, category } = req.body;
+
+    const service = await Service.findByPk(req.params.id);
+    if (!service) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Service not found' 
+      });
+    }
+
+    await service.update({
+      name: name || service.name,
+      description: description || service.description,
+      base_price: base_price || service.base_price,
+      icon: icon || service.icon,
+      category: category || service.category
+    });
+
+    res.json({
+      success: true,
+      message: 'Service updated successfully',
+      data: service
+    });
+  } catch (error) {
+    console.error('Update service error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error updating service',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Delete service
+// @route   DELETE /api/admin/services/:id
+exports.deleteService = async (req, res) => {
+  try {
+    const service = await Service.findByPk(req.params.id);
+    if (!service) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Service not found' 
+      });
+    }
+
+    await service.destroy();
+
+    res.json({
+      success: true,
+      message: 'Service deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete service error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error deleting service',
+      error: error.message 
+    });
+  }
+};
+
+// ────────────────────────────────────────────────
+// REVENUE MANAGEMENT
+// ────────────────────────────────────────────────
+
+// @desc    Get revenue statistics
+// @route   GET /api/admin/revenue
+exports.getRevenueStats = async (req, res) => {
+  try {
+    const totalRevenue = await Payment.sum('platform_fee', {
+      where: { status: 'completed' }
+    }) || 0;
+
+    const monthlyRevenue = await Payment.sum('platform_fee', {
+      where: {
+        status: 'completed',
+        created_at: {
+          [Op.gte]: new Date(new Date().setDate(1))
+        }
+      }
+    }) || 0;
+
+    const completedBookings = await Booking.count({
+      where: { status: 'completed' }
+    });
+
+    res.json({
+      success: true,
+      data: {
+        totalRevenue: parseFloat(totalRevenue).toFixed(2),
+        monthlyRevenue: parseFloat(monthlyRevenue).toFixed(2),
+        completedBookings
+      }
+    });
+  } catch (error) {
+    console.error('Get revenue stats error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching revenue statistics',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Get monthly revenue
+// @route   GET /api/admin/revenue/monthly
+exports.getMonthlyRevenue = async (req, res) => {
+  try {
+    const months = [];
+    const revenues = [];
+
+    for (let i = 11; i >= 0; i--) {
+      const date = new Date();
+      date.setMonth(date.getMonth() - i);
+      
+      const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
+      const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0);
+
+      const revenue = await Payment.sum('platform_fee', {
+        where: {
+          status: 'completed',
+          created_at: {
+            [Op.between]: [startOfMonth, endOfMonth]
+          }
+        }
+      }) || 0;
+
+      months.push(date.toLocaleString('default', { month: 'short', year: 'numeric' }));
+      revenues.push(parseFloat(revenue).toFixed(2));
+    }
+
+    res.json({
+      success: true,
+      data: {
+        months,
+        revenues
+      }
+    });
+  } catch (error) {
+    console.error('Get monthly revenue error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching monthly revenue',
+      error: error.message 
+    });
+  }
+};
+
+// ────────────────────────────────────────────────
+// REVIEWS MANAGEMENT
+// ────────────────────────────────────────────────
+
+// @desc    Get all reviews
+// @route   GET /api/admin/reviews
+exports.getAllReviews = async (req, res) => {
+  try {
+    const reviews = await Review.findAll({
+      include: [
+        { model: User, as: 'reviewer', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'reviewee', attributes: ['id', 'name', 'email'] },
+        { model: Booking, attributes: ['id', 'status'] }
+      ],
+      order: [['created_at', 'DESC']]
+    });
+
+    res.json({
+      success: true,
+      data: reviews
+    });
+  } catch (error) {
+    console.error('Get reviews error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error fetching reviews',
+      error: error.message 
+    });
+  }
+};
+
+// @desc    Delete review
+// @route   DELETE /api/admin/reviews/:id
+exports.deleteReview = async (req, res) => {
+  try {
+    const review = await Review.findByPk(req.params.id);
+    if (!review) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Review not found' 
+      });
+    }
+
+    await review.destroy();
+
+    res.json({
+      success: true,
+      message: 'Review deleted successfully'
+    });
+  } catch (error) {
+    console.error('Delete review error:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Error deleting review',
+      error: error.message 
+    });
+  }
+};

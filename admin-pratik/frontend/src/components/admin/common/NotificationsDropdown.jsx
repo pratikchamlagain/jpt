@@ -1,0 +1,275 @@
+import { useState, useEffect } from 'react';
+import { Bell, X, CheckCircle, AlertCircle, Users, Briefcase, DollarSign, Lock, User, XCircle, Shuffle } from 'lucide-react';
+import { adminAPI } from '../../../services/api';
+
+const NotificationsDropdown = () => {
+  const [isOpen, setIsOpen] = useState(false);
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [loading, setLoading] = useState(false);
+
+  const getNotificationIcon = (type) => {
+    const iconMap = {
+      profile_updated: User,
+      password_changed: Lock,
+      job_created: Briefcase,
+      job_accepted: CheckCircle,
+      job_in_progress: Briefcase,
+      job_completed: CheckCircle,
+      job_cancelled: XCircle,
+      job_reassigned: Shuffle,
+      technician_hired: Users,
+      technician_activated: CheckCircle,
+      technician_deactivated: AlertCircle,
+      payment_received: DollarSign,
+      payment_failed: AlertCircle,
+      new_review: CheckCircle,
+    };
+    return iconMap[type] || Bell;
+  };
+
+  const getNotificationColor = (type) => {
+    const colorMap = {
+      profile_updated: 'green',
+      password_changed: 'orange',
+      job_created: 'blue',
+      job_accepted: 'green',
+      job_in_progress: 'blue',
+      job_completed: 'green',
+      job_cancelled: 'red',
+      job_reassigned: 'purple',
+      technician_hired: 'green',
+      technician_activated: 'green',
+      technician_deactivated: 'red',
+      payment_received: 'green',
+      payment_failed: 'red',
+      new_review: 'yellow',
+    };
+    return colorMap[type] || 'blue';
+  };
+
+  const formatTime = (createdAt) => {
+    const notifDate = new Date(createdAt);
+    const now = new Date();
+    const diffMs = now - notifDate;
+    const diffMins = Math.floor(diffMs / 60000);
+    const diffHours = Math.floor(diffMs / 3600000);
+    const diffDays = Math.floor(diffMs / 86400000);
+
+    if (diffMins < 1) return 'Just now';
+    if (diffMins < 60) return `${diffMins} minute${diffMins > 1 ? 's' : ''} ago`;
+    if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
+    if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
+    
+    return notifDate.toLocaleDateString();
+  };
+
+  const fetchNotifications = async () => {
+    try {
+      setLoading(true);
+      const response = await adminAPI.getNotifications(20);
+      
+      if (response.data.success) {
+        const notifs = response.data.data || [];
+        setNotifications(notifs);
+        setUnreadCount(notifs.filter(n => !n.is_read).length);
+        console.log('✅ Fetched', notifs.length, 'notifications');
+      }
+    } catch (error) {
+      console.error('❌ Error fetching notifications:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchNotifications();
+    
+    // Refresh notifications every 30 seconds
+    const interval = setInterval(fetchNotifications, 30000);
+    return () => clearInterval(interval);
+  }, []);
+
+  const markAsRead = async (id) => {
+    try {
+      await adminAPI.markNotificationRead(id);
+      setNotifications(prev => 
+        prev.map(notif => 
+          notif.id === id ? { ...notif, is_read: true } : notif
+        )
+      );
+      setUnreadCount(prev => Math.max(0, prev - 1));
+    } catch (error) {
+      console.error('Error marking notification as read:', error);
+    }
+  };
+
+  const markAllAsRead = async () => {
+    try {
+      await adminAPI.markAllNotificationsRead();
+      setNotifications(prev => prev.map(n => ({ ...n, is_read: true })));
+      setUnreadCount(0);
+    } catch (error) {
+      console.error('Error marking all notifications as read:', error);
+    }
+  };
+
+  const clearAll = () => {
+    setNotifications([]);
+    setUnreadCount(0);
+    setIsOpen(false);
+  };
+
+  const getIconColor = (color) => {
+    const colors = {
+      blue: 'text-blue-400 bg-blue-500/20',
+      green: 'text-green-400 bg-green-500/20',
+      purple: 'text-purple-400 bg-purple-500/20',
+      orange: 'text-orange-400 bg-orange-500/20',
+      red: 'text-red-400 bg-red-500/20',
+      yellow: 'text-yellow-400 bg-yellow-500/20'
+    };
+    return colors[color] || colors.blue;
+  };
+
+  // Close dropdown when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (isOpen && !event.target.closest('.notifications-dropdown')) {
+        setIsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen]);
+
+  return (
+    <div className="relative notifications-dropdown">
+      {/* Bell Icon Button */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className="relative p-2 rounded-lg hover:bg-white/10 transition-colors"
+      >
+        <Bell size={20} className="text-white" />
+        {unreadCount > 0 && (
+          <span className="absolute top-1 right-1 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
+            {unreadCount}
+          </span>
+        )}
+      </button>
+
+      {/* Dropdown Panel */}
+      {isOpen && (
+        <>
+          {/* Dropdown */}
+          <div className="absolute right-0 mt-2 w-96 bg-purple-900/95 backdrop-blur-lg rounded-lg shadow-2xl border border-white/10 z-[9999] max-h-[600px] flex flex-col">
+            {/* Header */}
+            <div className="p-4 border-b border-white/10 flex items-center justify-between">
+              <div>
+                <h3 className="text-white font-bold text-lg">Notifications</h3>
+                <p className="text-white/50 text-xs">{unreadCount} unread</p>
+              </div>
+              <button
+                onClick={() => setIsOpen(false)}
+                className="text-white/70 hover:text-white transition-colors"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            {/* Actions */}
+            {notifications.length > 0 && (
+              <div className="px-4 py-2 border-b border-white/10 flex gap-2">
+                <button
+                  onClick={markAllAsRead}
+                  className="text-xs text-orange-400 hover:text-orange-300 font-medium"
+                >
+                  Mark all as read
+                </button>
+                <span className="text-white/30">•</span>
+                <button
+                  onClick={clearAll}
+                  className="text-xs text-white/50 hover:text-white/70 font-medium"
+                >
+                  Clear all
+                </button>
+              </div>
+            )}
+
+            {/* Notifications List */}
+            <div className="overflow-y-auto flex-1">
+              {loading && (
+                <div className="p-8 text-center">
+                  <Bell size={48} className="mx-auto text-white/20 mb-3 animate-pulse" />
+                  <p className="text-white/50 text-sm">Loading...</p>
+                </div>
+              )}
+              
+              {!loading && notifications.length === 0 ? (
+                <div className="p-8 text-center">
+                  <Bell size={48} className="mx-auto text-white/20 mb-3" />
+                  <p className="text-white/50 text-sm">No notifications</p>
+                  <p className="text-white/30 text-xs mt-1">You're all caught up!</p>
+                </div>
+              ) : (
+                <div className="divide-y divide-white/5">
+                  {notifications.map((notif) => {
+                    const Icon = getNotificationIcon(notif.type);
+                    const color = getNotificationColor(notif.type);
+                    return (
+                      <div
+                        key={notif.id}
+                        onClick={() => !notif.is_read && markAsRead(notif.id)}
+                        className={`p-4 hover:bg-white/5 transition-colors cursor-pointer ${
+                          !notif.is_read ? 'bg-white/5' : ''
+                        }`}
+                      >
+                        <div className="flex gap-3">
+                          {/* Icon */}
+                          <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${getIconColor(color)}`}>
+                            <Icon size={20} />
+                          </div>
+
+                          {/* Content */}
+                          <div className="flex-1 min-w-0">
+                            <div className="flex items-start justify-between gap-2">
+                              <h4 className="text-white font-medium text-sm">{notif.title}</h4>
+                              {!notif.is_read && (
+                                <div className="w-2 h-2 bg-orange-500 rounded-full flex-shrink-0 mt-1" />
+                              )}
+                            </div>
+                            <p className="text-white/70 text-sm mt-1">{notif.message}</p>
+                            <p className="text-white/40 text-xs mt-2">{formatTime(notif.created_at)}</p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Footer */}
+            {notifications.length > 0 && (
+              <div className="p-3 border-t border-white/10 text-center">
+                <button 
+                  onClick={async () => {
+                    await fetchNotifications();
+                    setIsOpen(false);
+                  }}
+                  disabled={loading}
+                  className="text-orange-400 hover:text-orange-300 text-sm font-medium disabled:opacity-50"
+                >
+                  {loading ? 'Refreshing...' : 'Refresh Notifications'}
+                </button>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+export default NotificationsDropdown;
