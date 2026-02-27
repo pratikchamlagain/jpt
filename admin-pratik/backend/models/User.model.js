@@ -134,8 +134,12 @@ const User = sequelize.define('User', {
     type: DataTypes.STRING(100),
     allowNull: true,
     comment: 'Full name on the bank account'
+  },
+  first_login: {
+    type: DataTypes.BOOLEAN,
+    defaultValue: true,
+    comment: 'Force password change on first login'
   }
-
 }, {
   tableName: 'users',
   timestamps: true,
@@ -168,5 +172,6 @@ User.prototype.toJSON = function() {
   delete values.password;
   return values;
 };
+
 
 module.exports = User;

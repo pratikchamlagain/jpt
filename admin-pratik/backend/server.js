@@ -2,6 +2,7 @@ require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { DataTypes } = require('sequelize');
 const { sequelize } = require('./models');
 const bcrypt = require('bcryptjs');
 const { User, Service } = require('./models');
@@ -57,6 +58,20 @@ app.use((err, req, res, next) => {
 // ────────────────────────────────────────────────
 // Auto-setup: seed services & create default admin
 // ────────────────────────────────────────────────
+const ensureUsersSchema = async () => {
+  const queryInterface = sequelize.getQueryInterface();
+  const usersTable = await queryInterface.describeTable('users');
+
+  if (!usersTable.first_login) {
+    await queryInterface.addColumn('users', 'first_login', {
+      type: DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
+    });
+    console.log('✅ Added missing column: users.first_login');
+  }
+};
+
 const autoSetup = async () => {
   try {
     console.log('🔍 Running auto-setup...\n');
@@ -112,6 +127,7 @@ const autoSetup = async () => {
 sequelize.sync({ alter: process.env.DB_SYNC_ALTER === 'true' })
   .then(async () => {
     console.log('✅ Database synced successfully');
+    await ensureUsersSchema();
     await autoSetup(); // Run once on startup
     app.listen(PORT, () => {
       console.log(`🚀 Server running on http://localhost:${PORT}`);
