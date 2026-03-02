@@ -1,7 +1,11 @@
+// frontend/src/components/customer/Navbar.jsx
+// REPLACE ENTIRE FILE
+
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, Menu, X } from 'lucide-react';
+import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings } from 'lucide-react';
 import { toast } from 'react-hot-toast';
+import NotificationsDropdown from './NotificationsDropdown';
 
 const Navbar = () => {
   const location = useLocation();
@@ -12,21 +16,16 @@ const Navbar = () => {
   const [showDropdown, setShowDropdown] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  // Read user from localStorage on mount and on route change
   useEffect(() => {
     const stored = localStorage.getItem('user');
     if (stored) {
-      try {
-        setUser(JSON.parse(stored));
-      } catch {
-        setUser(null);
-      }
+      try { setUser(JSON.parse(stored)); }
+      catch { setUser(null); }
     } else {
       setUser(null);
     }
   }, [location.pathname]);
 
-  // Close dropdown on outside click
   useEffect(() => {
     const handler = (e) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
@@ -48,7 +47,7 @@ const Navbar = () => {
 
   const isActive = (path) =>
     location.pathname === path
-      ? 'text-blue-600 font-bold'
+      ? 'text-blue-600 font-bold border-b-2 border-blue-600'
       : 'text-gray-700 hover:text-blue-600';
 
   const navLinks = [
@@ -58,9 +57,18 @@ const Navbar = () => {
     { to: '/contact', label: 'Contact' },
   ];
 
+  // Get profile image URL
+  const getImageUrl = (imgPath) => {
+    if (!imgPath) return null;
+    if (imgPath.startsWith('http') || imgPath.startsWith('data:')) return imgPath;
+    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
+    const backendUrl = apiBase.replace('/api', '');
+    return `${backendUrl}${imgPath.startsWith('/') ? '' : '/'}${imgPath}`;
+  };
+
   return (
     <nav className="bg-white shadow-md fixed w-full top-0 left-0 z-50">
-      <div className="container mx-auto px-4 py-4 flex justify-between items-center">
+      <div className="container mx-auto px-4 py-3 flex justify-between items-center">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2">
           <span className="text-2xl">🔧</span>
@@ -73,57 +81,87 @@ const Navbar = () => {
             <Link
               key={link.to}
               to={link.to}
-              className={`transition font-medium ${isActive(link.to)}`}
+              className={`transition font-medium text-sm pb-1 ${isActive(link.to)}`}
             >
               {link.label}
             </Link>
           ))}
         </div>
 
-        {/* Auth Section */}
-        <div className="hidden md:flex items-center gap-3">
+        {/* Right Section */}
+        <div className="hidden md:flex items-center gap-2">
           {user ? (
-            // Logged in - show user dropdown
-            <div className="relative" ref={dropdownRef}>
-              <button
-                onClick={() => setShowDropdown(!showDropdown)}
-                className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-full transition"
-              >
-                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-sm">
-                  {user.name?.charAt(0).toUpperCase() || 'U'}
-                </div>
-                <span className="text-gray-800 font-semibold text-sm max-w-[120px] truncate">
-                  {user.name}
-                </span>
-                <ChevronDown size={16} className="text-gray-500" />
-              </button>
+            <>
+              {/* Notifications Bell */}
+              <NotificationsDropdown />
 
-              {showDropdown && (
-                <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
-                  <div className="px-4 py-2 border-b border-gray-100">
-                    <p className="text-gray-800 font-semibold text-sm truncate">{user.name}</p>
-                    <p className="text-gray-500 text-xs truncate">{user.email}</p>
+              {/* User Dropdown */}
+              <div className="relative" ref={dropdownRef}>
+                <button
+                  onClick={() => setShowDropdown(!showDropdown)}
+                  className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 px-3 py-2 rounded-full transition ml-1"
+                >
+                  {/* Avatar */}
+                  <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-sm overflow-hidden flex-shrink-0">
+                    {user.profile_image ? (
+                      <img
+                        src={getImageUrl(user.profile_image)}
+                        alt={user.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <span>{user.name?.charAt(0).toUpperCase() || 'U'}</span>
+                    )}
                   </div>
-                  <Link
-                    to="/my-bookings"
-                    onClick={() => setShowDropdown(false)}
-                    className="flex items-center gap-3 px-4 py-2 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
-                  >
-                    <User size={16} />
-                    My Bookings
-                  </Link>
-                  <button
-                    onClick={handleLogout}
-                    className="w-full flex items-center gap-3 px-4 py-2 text-red-500 hover:bg-red-50 transition text-sm"
-                  >
-                    <LogOut size={16} />
-                    Logout
-                  </button>
-                </div>
-              )}
-            </div>
+                  <span className="text-gray-800 font-semibold text-sm max-w-[100px] truncate">
+                    {user.name}
+                  </span>
+                  <ChevronDown size={14} className="text-gray-500" />
+                </button>
+
+                {showDropdown && (
+                  <div className="absolute right-0 mt-2 w-56 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-[9999]">
+                    {/* User Info */}
+                    <div className="px-4 py-3 border-b border-gray-100">
+                      <p className="text-gray-800 font-bold text-sm truncate">{user.name}</p>
+                      <p className="text-gray-500 text-xs truncate">{user.email}</p>
+                    </div>
+
+                    {/* My Bookings */}
+                    <Link
+                      to="/my-bookings"
+                      onClick={() => setShowDropdown(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                    >
+                      <BookOpen size={16} />
+                      My Bookings
+                    </Link>
+
+                    {/* My Profile */}
+                    <Link
+                      to="/profile"
+                      onClick={() => setShowDropdown(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                    >
+                      <Settings size={16} />
+                      My Profile
+                    </Link>
+
+                    <div className="border-t border-gray-100 my-1" />
+
+                    {/* Logout */}
+                    <button
+                      onClick={handleLogout}
+                      className="w-full flex items-center gap-3 px-4 py-2.5 text-red-500 hover:bg-red-50 transition text-sm"
+                    >
+                      <LogOut size={16} />
+                      Logout
+                    </button>
+                  </div>
+                )}
+              </div>
+            </>
           ) : (
-            // Not logged in
             <div className="flex items-center gap-3">
               <Link
                 to="/login"
@@ -141,9 +179,9 @@ const Navbar = () => {
           )}
         </div>
 
-        {/* Mobile Menu Toggle */}
+        {/* Mobile Toggle */}
         <button
-          className="md:hidden text-gray-700"
+          className="md:hidden text-gray-700 p-2"
           onClick={() => setMobileOpen(!mobileOpen)}
         >
           {mobileOpen ? <X size={24} /> : <Menu size={24} />}
@@ -152,7 +190,7 @@ const Navbar = () => {
 
       {/* Mobile Menu */}
       {mobileOpen && (
-        <div className="md:hidden bg-white border-t border-gray-100 px-4 py-4 space-y-3">
+        <div className="md:hidden bg-white border-t border-gray-100 px-4 py-4 space-y-2">
           {navLinks.map((link) => (
             <Link
               key={link.to}
@@ -166,9 +204,16 @@ const Navbar = () => {
           <div className="border-t border-gray-100 pt-3">
             {user ? (
               <>
-                <p className="text-gray-600 text-sm mb-2">
+                <p className="text-gray-600 text-sm mb-3">
                   Logged in as <strong>{user.name}</strong>
                 </p>
+                <Link
+                  to="/profile"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2 text-gray-700 font-medium"
+                >
+                  My Profile
+                </Link>
                 <button
                   onClick={() => { handleLogout(); setMobileOpen(false); }}
                   className="w-full text-left text-red-500 font-semibold py-2"

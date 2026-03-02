@@ -1,5 +1,11 @@
+// frontend/src/App.jsx
+// REPLACE ENTIRE FILE
+
 import { useState, useMemo } from 'react';
-import {BrowserRouter, Navigate, Outlet, Route, Routes, useLocation, useNavigate,} from 'react-router-dom';
+import {
+  BrowserRouter, Navigate, Outlet, Route, Routes,
+  useLocation, useNavigate,
+} from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
 // Customer Pages
@@ -8,6 +14,7 @@ import Home from './pages/customer/Home.jsx';
 import Services from './pages/customer/Services.jsx';
 import MyBookings from './pages/customer/MyBookings.jsx';
 import Contact from './pages/customer/Contact.jsx';
+import Profile from './pages/customer/Profile.jsx';
 
 // Auth Pages
 import Login from './pages/Login.jsx';
@@ -32,11 +39,8 @@ import BookingModal from './components/customer/BookingModal.jsx';
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getStoredUser = () => {
-  try {
-    return JSON.parse(localStorage.getItem('user') || 'null');
-  } catch {
-    return null;
-  }
+  try { return JSON.parse(localStorage.getItem('user') || 'null'); }
+  catch { return null; }
 };
 
 const getRoleHome = (role) => {
@@ -48,77 +52,55 @@ const getRoleHome = (role) => {
 // ─── Technician Placeholder ───────────────────────────────────────────────────
 const TechnicianPlaceholder = () => {
   const navigate = useNavigate();
-
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
     navigate('/login');
   };
-
   return (
     <div className="min-h-screen bg-gradient-fixly flex items-center justify-center p-6">
       <div className="glass-card w-full max-w-xl p-10 text-center border border-white/20">
         <div className="text-5xl mb-4">🛠️</div>
         <h1 className="text-4xl font-bold text-white mb-3">Technician Dashboard</h1>
-        <p className="text-white/80 text-lg mb-2">Coming soon – jobs & chat</p>
-        <p className="text-white/60 mb-8">
-          We're preparing your workflow for job acceptance, messaging, and earnings tracking.
-        </p>
+        <p className="text-white/80 text-lg mb-2">Coming soon</p>
+        <p className="text-white/60 mb-8">Being prepared by Nikshan.</p>
         <div className="flex items-center justify-center gap-3">
-          <button onClick={() => navigate('/')} className="btn-secondary px-5 py-3">
-            Go to Home
-          </button>
-          <button onClick={handleLogout} className="btn-primary px-5 py-3">
-            Logout
-          </button>
+          <button onClick={() => navigate('/')} className="btn-secondary px-5 py-3">Home</button>
+          <button onClick={handleLogout} className="btn-primary px-5 py-3">Logout</button>
         </div>
       </div>
     </div>
   );
 };
 
-// ─── Protected Route (Admin/Technician) ──────────────────────────────────────
+// ─── Protected Route (Admin / Technician) ────────────────────────────────────
 const ProtectedRoute = ({ allowedRoles, children }) => {
   const location = useLocation();
   const token = localStorage.getItem('token');
   const user = getStoredUser();
 
-  if (!token || !user) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
-  }
-
-  // Force password reset on first login (for technicians hired by admin)
-  if (user.first_login && location.pathname !== '/reset-password') {
+  if (!token || !user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (user.first_login && location.pathname !== '/reset-password')
     return <Navigate to="/reset-password" replace />;
-  }
-
-  if (allowedRoles && !allowedRoles.includes(user.role)) {
+  if (allowedRoles && !allowedRoles.includes(user.role))
     return <Navigate to={getRoleHome(user.role)} replace />;
-  }
 
   return children;
 };
 
 // ─── Customer Protected Route ─────────────────────────────────────────────────
-// My Bookings requires customer to be logged in
 const CustomerProtectedRoute = ({ children }) => {
   const location = useLocation();
   const token = localStorage.getItem('token');
   const user = getStoredUser();
 
-  if (!token || !user) {
-    return <Navigate to="/login" replace state={{ from: location }} />;
-  }
-
-  // Admins/technicians who land here get redirected to their dashboards
-  if (user.role !== 'customer') {
-    return <Navigate to={getRoleHome(user.role)} replace />;
-  }
+  if (!token || !user) return <Navigate to="/login" replace state={{ from: location }} />;
+  if (user.role !== 'customer') return <Navigate to={getRoleHome(user.role)} replace />;
 
   return children;
 };
 
-// ─── Public Layout (Customer Pages) ──────────────────────────────────────────
+// ─── Public Layout ────────────────────────────────────────────────────────────
 const PublicLayout = ({ onServiceClick }) => (
   <div className="min-h-screen flex flex-col bg-gray-50">
     <Navbar />
@@ -139,10 +121,6 @@ function App() {
     setIsBookingModalOpen(true);
   };
 
-  const handleBookingSuccess = () => {
-    // Can be used to refresh MyBookings if needed
-  };
-
   const modalService = useMemo(() => selectedService || null, [selectedService]);
 
   return (
@@ -155,12 +133,20 @@ function App() {
           <Route path="/services" element={<Services onServiceClick={handleServiceClick} />} />
           <Route path="/contact" element={<Contact />} />
 
-          {/* My Bookings requires login */}
+          {/* Protected customer routes */}
           <Route
             path="/my-bookings"
             element={
               <CustomerProtectedRoute>
                 <MyBookings />
+              </CustomerProtectedRoute>
+            }
+          />
+          <Route
+            path="/profile"
+            element={
+              <CustomerProtectedRoute>
+                <Profile />
               </CustomerProtectedRoute>
             }
           />
@@ -201,16 +187,14 @@ function App() {
           }
         />
 
-        {/* ── Catch All ── */}
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
 
-      {/* Booking Modal - available across all customer pages */}
       <BookingModal
         isOpen={isBookingModalOpen}
         service={modalService}
         onClose={() => setIsBookingModalOpen(false)}
-        onSuccess={handleBookingSuccess}
+        onSuccess={() => {}}
       />
 
       <Toaster position="top-right" toastOptions={{ duration: 2500 }} />
