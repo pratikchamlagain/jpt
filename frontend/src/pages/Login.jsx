@@ -1,28 +1,24 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { authAPI } from '../services/api';
+import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 
 const getRoleHome = (role) => {
   if (role === 'admin') return '/admin/dashboard';
   if (role === 'technician') return '/technician/dashboard';
-  return '/my-bookings';
+  return '/home';
 };
 
 const Login = () => {
   const navigate = useNavigate();
-  const [formData, setFormData] = useState({
-    email: '',
-    password: '',
-  });
+  const [formData, setFormData] = useState({ email: '', password: '' });
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleChange = (e) => {
-    setFormData({
-      ...formData,
-      [e.target.name]: e.target.value,
-    });
+    setFormData({ ...formData, [e.target.name]: e.target.value });
     setError('');
   };
 
@@ -34,16 +30,16 @@ const Login = () => {
 
     try {
       const response = await authAPI.login(formData);
-      
+
       if (response.data.success) {
         const { user, token } = response.data.data;
 
-        // Save to localStorage
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
 
         toast.success(`Welcome back, ${user?.name || 'User'}!`, { duration: 2500 });
 
+        // Technicians with first_login → reset password
         if (user.first_login) {
           navigate('/reset-password', { replace: true });
           return;
@@ -59,94 +55,112 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-fixly flex items-center justify-center p-4">
-      <div className="glass-card w-full max-w-md p-8 space-y-6">
-        {/* Logo */}
-        <div className="text-center">
-          <div className="flex items-center justify-center gap-2 mb-2">
-            <span className="text-orange-500 text-3xl">🔧</span>
-            <h1 className="text-3xl font-bold text-white">Fixly</h1>
-          </div>
-          <h2 className="text-2xl font-semibold text-white mt-6">Login</h2>
-        </div>
-
-        {/* Error Message */}
-        {error && (
-          <div className="bg-red-500/20 border border-red-500/50 rounded-lg p-3 text-red-200 text-sm">
-            {error}
-          </div>
-        )}
-
-        {/* Login Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Email Field */}
-          <div>
-            <label className="block text-white/70 text-sm mb-2">Email</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="your@email.com"
-              className="input-field text-white caret-white"
-              autoComplete="email"
-              required
-            />
+    <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4">
+      <div className="w-full max-w-md">
+        {/* Card */}
+        <div className="bg-white rounded-2xl shadow-lg p-8">
+          {/* Logo */}
+          <div className="text-center mb-8">
+            <Link to="/" className="inline-flex items-center gap-2">
+              <span className="text-3xl">🔧</span>
+              <span className="text-3xl font-bold text-blue-600">Fixly</span>
+            </Link>
+            <h2 className="text-2xl font-bold text-gray-800 mt-4">Welcome back</h2>
+            <p className="text-gray-500 text-sm mt-1">Login to access your account</p>
           </div>
 
-          {/* Password Field */}
-          <div>
-            <label className="block text-white/70 text-sm mb-2">Password</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleChange}
-              placeholder="••••••••"
-              className="input-field text-white caret-white"
-              autoComplete="current-password"
-              required
-            />
-          </div>
+          {/* Error */}
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-6 text-red-600 text-sm">
+              {error}
+            </div>
+          )}
 
-          {/* Login Button */}
-          <button
-            type="submit"
-            disabled={loading}
-            className="btn-primary w-full disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {loading ? 'Logging in...' : 'Login'}
-          </button>
-        </form>
+          {/* Form */}
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Email */}
+            <div>
+              <label className="block text-gray-700 text-sm font-semibold mb-2">
+                Email Address
+              </label>
+              <div className="relative">
+                <Mail size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleChange}
+                  placeholder="your@email.com"
+                  className="w-full pl-10 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-800"
+                  autoComplete="email"
+                  required
+                />
+              </div>
+            </div>
 
-        {/* Links */}
-        <div className="space-y-2 text-center text-sm">
-          <div className="border-t border-white/10 pt-4 space-y-2">
+            {/* Password */}
+            <div>
+              <div className="flex items-center justify-between mb-2">
+                <label className="block text-gray-700 text-sm font-semibold">
+                  Password
+                </label>
+                <Link
+                  to="/forgot-password"
+                  className="text-blue-600 text-sm hover:underline"
+                >
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="relative">
+                <Lock size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  name="password"
+                  value={formData.password}
+                  onChange={handleChange}
+                  placeholder="••••••••"
+                  className="w-full pl-10 pr-12 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-800"
+                  autoComplete="current-password"
+                  required
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                >
+                  {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+
+            {/* Submit */}
             <button
-              type="button"
-              onClick={() => navigate('/forgot-password')}
-              className="text-white/70 hover:text-white block w-full"
+              type="submit"
+              disabled={loading}
+              className="w-full bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white font-bold py-3 rounded-lg transition duration-200 text-lg"
             >
-              Forgot password?
+              {loading ? 'Logging in...' : 'Login'}
             </button>
-            <button className="text-white/70 hover:text-white block w-full">
-              Technician Login →
-            </button>
-            <button className="text-white/70 hover:text-white block w-full">
-              Admin Login →
-            </button>
-          </div>
+          </form>
 
-          <button 
-            onClick={() => navigate('/')}
-            className="text-white/70 hover:text-white block w-full pt-2"
-          >
-            ← Back to Home
-          </button>
+          {/* Register Link */}
+          <p className="text-center text-gray-600 text-sm mt-6">
+            Don't have an account?{' '}
+            <Link to="/register" className="text-blue-600 font-semibold hover:underline">
+              Register here
+            </Link>
+          </p>
+
+          {/* Back to home */}
+          <div className="text-center mt-3">
+            <Link to="/" className="text-gray-400 text-sm hover:text-gray-600">
+              ← Back to Home
+            </Link>
+          </div>
         </div>
       </div>
     </div>
   );
 };
 
-export default Login; 
+export default Login;

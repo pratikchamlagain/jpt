@@ -1,39 +1,202 @@
-import React from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { useState, useEffect, useRef } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { User, LogOut, ChevronDown, Menu, X } from 'lucide-react';
+import { toast } from 'react-hot-toast';
 
-const Navbar = ({ isLoggedIn }) => {
+const Navbar = () => {
   const location = useLocation();
+  const navigate = useNavigate();
+  const dropdownRef = useRef(null);
 
-  const isActive = (path) => {
-    return location.pathname === path ? 'text-blue-600 font-bold' : 'text-gray-700 hover:text-blue-600';
+  const [user, setUser] = useState(null);
+  const [showDropdown, setShowDropdown] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+
+  // Read user from localStorage on mount and on route change
+  useEffect(() => {
+    const stored = localStorage.getItem('user');
+    if (stored) {
+      try {
+        setUser(JSON.parse(stored));
+      } catch {
+        setUser(null);
+      }
+    } else {
+      setUser(null);
+    }
+  }, [location.pathname]);
+
+  // Close dropdown on outside click
+  useEffect(() => {
+    const handler = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) {
+        setShowDropdown(false);
+      }
+    };
+    document.addEventListener('mousedown', handler);
+    return () => document.removeEventListener('mousedown', handler);
+  }, []);
+
+  const handleLogout = () => {
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+    setUser(null);
+    setShowDropdown(false);
+    toast.success('Logged out successfully');
+    navigate('/');
   };
 
+  const isActive = (path) =>
+    location.pathname === path
+      ? 'text-blue-600 font-bold'
+      : 'text-gray-700 hover:text-blue-600';
+
+  const navLinks = [
+    { to: '/home', label: 'Home' },
+    { to: '/services', label: 'Services' },
+    { to: '/my-bookings', label: 'My Bookings' },
+    { to: '/contact', label: 'Contact' },
+  ];
+
   return (
-    <nav className="bg-amber-100 shadow-lg fixed w-full top-0 left-0 z-50">
+    <nav className="bg-white shadow-md fixed w-full top-0 left-0 z-50">
       <div className="container mx-auto px-4 py-4 flex justify-between items-center">
-        
         {/* Logo */}
-        <Link to="/" className="text-3xl font-bold text-black hover:text-blue-600 transition">
-          Fixly
+        <Link to="/" className="flex items-center gap-2">
+          <span className="text-2xl">🔧</span>
+          <span className="text-2xl font-bold text-blue-600">Fixly</span>
         </Link>
 
-        {/* Navigation Links */}
-        <div className="flex items-center gap-8">
-          <Link to="/home" className={`transition ${isActive('/home')}`}>Home</Link>
-          <Link to="/services" className={`transition ${isActive('/services')}`}>Services</Link>
-          <Link to="/my-bookings" className={`transition ${isActive('/my-bookings')}`}>My Bookings</Link>
-          <Link to="/contact" className={`transition ${isActive('/contact')}`}>Contact</Link>
+        {/* Desktop Nav Links */}
+        <div className="hidden md:flex items-center gap-8">
+          {navLinks.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              className={`transition font-medium ${isActive(link.to)}`}
+            >
+              {link.label}
+            </Link>
+          ))}
         </div>
 
-        {/* Auth Button */}
-        <Link 
-          to="/login"
-          className="bg-blue-600 text-white px-6 py-2 rounded-full hover:bg-blue-700 transition font-semibold"
-        >
-          Login / Register
-        </Link>
+        {/* Auth Section */}
+        <div className="hidden md:flex items-center gap-3">
+          {user ? (
+            // Logged in - show user dropdown
+            <div className="relative" ref={dropdownRef}>
+              <button
+                onClick={() => setShowDropdown(!showDropdown)}
+                className="flex items-center gap-2 bg-blue-50 hover:bg-blue-100 px-4 py-2 rounded-full transition"
+              >
+                <div className="w-8 h-8 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-sm">
+                  {user.name?.charAt(0).toUpperCase() || 'U'}
+                </div>
+                <span className="text-gray-800 font-semibold text-sm max-w-[120px] truncate">
+                  {user.name}
+                </span>
+                <ChevronDown size={16} className="text-gray-500" />
+              </button>
 
+              {showDropdown && (
+                <div className="absolute right-0 mt-2 w-52 bg-white rounded-xl shadow-lg border border-gray-100 py-2 z-50">
+                  <div className="px-4 py-2 border-b border-gray-100">
+                    <p className="text-gray-800 font-semibold text-sm truncate">{user.name}</p>
+                    <p className="text-gray-500 text-xs truncate">{user.email}</p>
+                  </div>
+                  <Link
+                    to="/my-bookings"
+                    onClick={() => setShowDropdown(false)}
+                    className="flex items-center gap-3 px-4 py-2 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                  >
+                    <User size={16} />
+                    My Bookings
+                  </Link>
+                  <button
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-3 px-4 py-2 text-red-500 hover:bg-red-50 transition text-sm"
+                  >
+                    <LogOut size={16} />
+                    Logout
+                  </button>
+                </div>
+              )}
+            </div>
+          ) : (
+            // Not logged in
+            <div className="flex items-center gap-3">
+              <Link
+                to="/login"
+                className="text-blue-600 font-semibold hover:underline text-sm"
+              >
+                Login
+              </Link>
+              <Link
+                to="/register"
+                className="bg-blue-600 text-white px-5 py-2 rounded-full hover:bg-blue-700 transition font-semibold text-sm"
+              >
+                Register
+              </Link>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile Menu Toggle */}
+        <button
+          className="md:hidden text-gray-700"
+          onClick={() => setMobileOpen(!mobileOpen)}
+        >
+          {mobileOpen ? <X size={24} /> : <Menu size={24} />}
+        </button>
       </div>
+
+      {/* Mobile Menu */}
+      {mobileOpen && (
+        <div className="md:hidden bg-white border-t border-gray-100 px-4 py-4 space-y-3">
+          {navLinks.map((link) => (
+            <Link
+              key={link.to}
+              to={link.to}
+              onClick={() => setMobileOpen(false)}
+              className={`block py-2 font-medium transition ${isActive(link.to)}`}
+            >
+              {link.label}
+            </Link>
+          ))}
+          <div className="border-t border-gray-100 pt-3">
+            {user ? (
+              <>
+                <p className="text-gray-600 text-sm mb-2">
+                  Logged in as <strong>{user.name}</strong>
+                </p>
+                <button
+                  onClick={() => { handleLogout(); setMobileOpen(false); }}
+                  className="w-full text-left text-red-500 font-semibold py-2"
+                >
+                  Logout
+                </button>
+              </>
+            ) : (
+              <div className="flex gap-3">
+                <Link
+                  to="/login"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 text-center border border-blue-600 text-blue-600 py-2 rounded-lg font-semibold"
+                >
+                  Login
+                </Link>
+                <Link
+                  to="/register"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex-1 text-center bg-blue-600 text-white py-2 rounded-lg font-semibold"
+                >
+                  Register
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
     </nav>
   );
 };
