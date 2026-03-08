@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { User } = require('../models');
+const { User, Notification } = require('../models');
 const jwt = require('jsonwebtoken');
 const { sendEmail } = require('../utils/emailService');
 
@@ -49,6 +49,18 @@ router.post('/register', async (req, res) => {
 
     // Generate token
     const token = generateToken(user.id, user.role);
+
+    if (user.role === 'customer') {
+      await Notification.create({
+        user_id: user.id,
+        type: 'welcome',
+        title: 'Welcome to Fixly',
+        message: `Hi ${user.name}, your account has been created successfully.`,
+        icon: 'bell',
+        color: 'blue',
+        is_read: false,
+      });
+    }
 
     try {
       await sendEmail({
@@ -138,7 +150,8 @@ router.post('/login', async (req, res) => {
           email: user.email,
           role: user.role,
           phone: user.phone,
-          profile_image: user.profile_image
+          profile_image: user.profile_image,
+          first_login: user.role === 'technician' ? Boolean(user.first_login) : false
         },
         token
       }

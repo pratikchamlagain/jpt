@@ -5,7 +5,8 @@ import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings } from 'lucide-react';
 import { toast } from 'react-hot-toast';
-import NotificationsDropdown from './NotificationsDropdown';
+import NotificationsDropdown from '../../pages/customer/NotificationsDropdown';
+import { getImageUrl } from '../../utils/imageHelper';
 
 const Navbar = () => {
   const location = useLocation();
@@ -56,15 +57,6 @@ const Navbar = () => {
     { to: '/my-bookings', label: 'My Bookings' },
     { to: '/contact', label: 'Contact' },
   ];
-
-  // Get profile image URL
-  const getImageUrl = (imgPath) => {
-    if (!imgPath) return null;
-    if (imgPath.startsWith('http') || imgPath.startsWith('data:')) return imgPath;
-    const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-    const backendUrl = apiBase.replace('/api', '');
-    return `${backendUrl}${imgPath.startsWith('/') ? '' : '/'}${imgPath}`;
-  };
 
   return (
     <nav className="bg-white shadow-md fixed w-full top-0 left-0 z-50">

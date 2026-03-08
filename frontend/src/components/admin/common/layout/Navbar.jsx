@@ -16,7 +16,8 @@ const Navbar = () => {
   const handleLogout = () => {
     localStorage.removeItem('token');
     localStorage.removeItem('user');
-    navigate('/login');
+    window.dispatchEvent(new Event('auth-changed'));
+    window.location.replace('/');
   };
 
   const getCurrentDate = () => {

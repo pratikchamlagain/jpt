@@ -626,28 +626,58 @@ exports.markAllNotificationsRead = async (req, res) => {
 exports.getAllBookings = async (req, res) => {
   try {
     const { status, search, page = 1, limit = 10 } = req.query;
-    
+
     const whereClause = {};
     if (status) whereClause.status = status;
-    if (search) {
+    if (typeof search === 'string' && search.trim()) {
+      const searchText = search.trim();
+      const likeOperator = sequelize.getDialect() === 'postgres' ? Op.iLike : Op.like;
       whereClause[Op.or] = [
-        { id: { [Op.iLike]: `%${search}%` } }
+        { location: { [likeOperator]: `%${searchText}%` } },
       ];
     }
 
-    const offset = (page - 1) * limit;
-    
-    const { count, rows } = await Booking.findAndCountAll({
-      where: whereClause,
-      include: [
-        { model: User, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] },
-        { model: User, as: 'technician', attributes: ['id', 'name', 'email', 'phone'] },
-        { model: Service, attributes: ['id', 'name'] }
-      ],
-      limit: parseInt(limit),
-      offset: parseInt(offset),
-      order: [['created_at', 'DESC']]
-    });
+    const pageNumber = Number.parseInt(page, 10) || 1;
+    const pageSize = Number.parseInt(limit, 10) || 10;
+    const offset = (pageNumber - 1) * pageSize;
+
+    const [count, bookingRows] = await Promise.all([
+      Booking.count({ where: whereClause }),
+      Booking.findAll({
+        where: whereClause,
+        limit: pageSize,
+        offset,
+        order: [['createdAt', 'DESC']],
+      }),
+    ]);
+
+    const bookings = bookingRows.map((row) => row.toJSON());
+    const customerIds = [...new Set(bookings.map((booking) => booking.customer_id).filter(Boolean))];
+    const technicianIds = [...new Set(bookings.map((booking) => booking.technician_id).filter(Boolean))];
+    const serviceIds = [...new Set(bookings.map((booking) => booking.service_id).filter(Boolean))];
+
+    const [customers, technicians, services] = await Promise.all([
+      customerIds.length
+        ? User.findAll({ where: { id: customerIds }, attributes: ['id', 'name', 'email', 'phone'] })
+        : [],
+      technicianIds.length
+        ? User.findAll({ where: { id: technicianIds }, attributes: ['id', 'name', 'email', 'phone'] })
+        : [],
+      serviceIds.length
+        ? Service.findAll({ where: { id: serviceIds }, attributes: ['id', 'name', 'icon', 'base_price'] })
+        : [],
+    ]);
+
+    const customerMap = new Map(customers.map((user) => [user.id, user.toJSON()]));
+    const technicianMap = new Map(technicians.map((user) => [user.id, user.toJSON()]));
+    const serviceMap = new Map(services.map((service) => [service.id, service.toJSON()]));
+
+    const rows = bookings.map((booking) => ({
+      ...booking,
+      customer: customerMap.get(booking.customer_id) || null,
+      technician: technicianMap.get(booking.technician_id) || null,
+      service: serviceMap.get(booking.service_id) || null,
+    }));
 
     res.json({
       success: true,
@@ -655,18 +685,18 @@ exports.getAllBookings = async (req, res) => {
         bookings: rows,
         pagination: {
           total: count,
-          page: parseInt(page),
-          limit: parseInt(limit),
-          totalPages: Math.ceil(count / limit)
+          page: pageNumber,
+          limit: pageSize,
+          totalPages: Math.ceil(count / pageSize)
         }
       }
     });
   } catch (error) {
     console.error('Get bookings error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Error fetching bookings',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -679,9 +709,9 @@ exports.getBookingById = async (req, res) => {
       include: [
         { model: User, as: 'customer', attributes: ['id', 'name', 'email', 'phone', 'address'] },
         { model: User, as: 'technician', attributes: ['id', 'name', 'email', 'phone'] },
-        { model: Service, attributes: ['id', 'name', 'price'] },
+        { model: Service, as: 'service', attributes: ['id', 'name', 'icon', 'base_price'] },
         { model: Payment, attributes: ['id', 'amount', 'status', 'payment_method'] }
-      ]
+      ],
     });
 
     if (!booking) {

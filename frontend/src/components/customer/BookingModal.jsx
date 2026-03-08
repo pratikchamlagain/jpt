@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { customerAPI } from '../../services/api';
-import { toast } from 'react-hot-toast';
-import { X, MapPin, Calendar, Clock, FileText } from 'lucide-react';
+import { X, MapPin, Calendar, Clock, FileText, Upload, Image as ImageIcon, Trash2 } from 'lucide-react';
 
 const BookingModal = ({ isOpen, service, onClose, onSuccess }) => {
   const navigate = useNavigate();
@@ -14,6 +13,25 @@ const BookingModal = ({ isOpen, service, onClose, onSuccess }) => {
   });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [photoFile, setPhotoFile] = useState(null);
+
+  const handlePhotoChange = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setError('Please select a valid image file (jpg, png, etc).');
+      return;
+    }
+
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Photo size must be 5MB or less.');
+      return;
+    }
+
+    setPhotoFile(file);
+    setError('');
+  };
 
   if (!isOpen) return null;
 
@@ -55,21 +73,30 @@ const BookingModal = ({ isOpen, service, onClose, onSuccess }) => {
     setError('');
 
     try {
-      // service.id is the real service_id from backend
-      const payload = {
-        service_id: service.id,
-        booking_date: formData.booking_date,
-        booking_time: formData.booking_time,
-        location: formData.location.trim(),
-        description: formData.description.trim() || undefined,
-      };
+      let payload;
+      if (photoFile) {
+        payload = new FormData();
+        payload.append('service_id', service.id);
+        payload.append('booking_date', formData.booking_date);
+        payload.append('booking_time', formData.booking_time);
+        payload.append('location', formData.location.trim());
+        if (formData.description.trim()) {
+          payload.append('description', formData.description.trim());
+        }
+        payload.append('photo', photoFile);
+      } else {
+        payload = {
+          service_id: service.id,
+          booking_date: formData.booking_date,
+          booking_time: formData.booking_time,
+          location: formData.location.trim(),
+          description: formData.description.trim() || undefined,
+        };
+      }
 
       const response = await customerAPI.createBooking(payload);
 
       if (response.data.success) {
-        toast.success('Booking confirmed! We will assign a technician shortly.', {
-          duration: 4000,
-        });
         // Reset form
         setFormData({
           booking_date: '',
@@ -77,6 +104,7 @@ const BookingModal = ({ isOpen, service, onClose, onSuccess }) => {
           location: '',
           description: '',
         });
+        setPhotoFile(null);
         onClose();
         // Notify parent to refresh if needed
         if (onSuccess) onSuccess(response.data.data);
@@ -197,6 +225,48 @@ const BookingModal = ({ isOpen, service, onClose, onSuccess }) => {
               placeholder="Describe your issue in detail..."
               className="w-full px-3 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-800 resize-none"
             />
+          </div>
+
+          <div>
+            <label className="block text-gray-700 text-sm font-semibold mb-2">
+              Problem Photo (Optional)
+            </label>
+            <label className="block border border-dashed border-blue-300 bg-blue-50/50 rounded-xl p-4 cursor-pointer hover:bg-blue-50 transition">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-lg bg-white border border-blue-100 flex items-center justify-center text-blue-600 flex-shrink-0">
+                    {photoFile ? <ImageIcon size={18} /> : <Upload size={18} />}
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-gray-800 truncate">
+                      {photoFile ? photoFile.name : 'Upload a problem photo'}
+                    </p>
+                    <p className="text-xs text-gray-500">
+                      {photoFile ? `${Math.round(photoFile.size / 1024)} KB selected` : 'PNG, JPG, WEBP up to 5MB'}
+                    </p>
+                  </div>
+                </div>
+
+                {photoFile && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.preventDefault();
+                      setPhotoFile(null);
+                    }}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 hover:text-red-700"
+                  >
+                    <Trash2 size={14} /> Remove
+                  </button>
+                )}
+              </div>
+              <input
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+            </label>
           </div>
 
           {/* Note */}

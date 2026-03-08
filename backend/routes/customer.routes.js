@@ -1,6 +1,6 @@
-
+const express = require('express');
 const router = express.Router();
-const { authenticate, authorize } = require('../middleware/auth.middleware');
+const { protect, authorizeRoles } = require('../middleware/auth.middleware');
 const upload = require('../middleware/upload.middleware');
 
 const {
@@ -21,25 +21,25 @@ router.get('/services', getServices);
 
 // ─── Protected Routes (Customer only) ────────────────────────────────────────
 // Bookings
-router.post('/bookings', authenticate, authorize('customer'), createBooking);
-router.get('/bookings', authenticate, authorize('customer'), getMyBookings);
-router.put('/bookings/:id/cancel', authenticate, authorize('customer'), cancelBooking);
+router.post('/bookings', protect, authorizeRoles('customer'), upload.single('photo'), createBooking);
+router.get('/bookings', protect, authorizeRoles('customer'), getMyBookings);
+router.put('/bookings/:id/cancel', protect, authorizeRoles('customer'), cancelBooking);
 
 // Profile
 router.put(
   '/profile',
-  authenticate,
-  authorize('customer'),
+  protect,
+  authorizeRoles('customer'),
   upload.single('profile_image'),
   updateProfile
 );
 
 // Password
-router.put('/change-password', authenticate, authorize('customer'), changePassword);
+router.put('/change-password', protect, authorizeRoles('customer'), changePassword);
 
 // Notifications
-router.get('/notifications', authenticate, authorize('customer'), getNotifications);
-router.put('/notifications/:id/read', authenticate, authorize('customer'), markNotificationRead);
-router.put('/notifications/read-all', authenticate, authorize('customer'), markAllNotificationsRead);
+router.get('/notifications', protect, authorizeRoles('customer'), getNotifications);
+router.put('/notifications/:id/read', protect, authorizeRoles('customer'), markNotificationRead);
+router.put('/notifications/read-all', protect, authorizeRoles('customer'), markAllNotificationsRead);
 
 module.exports = router;

@@ -1,10 +1,24 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { customerAPI } from '../../services/api';
 import { toast } from 'react-hot-toast';
+import { getImageUrl } from '../../utils/imageHelper';
+import BookingModal from '../../components/customer/BookingModal';
 import {
-  MapPin, Calendar, Clock, Phone, User,
-  MessageCircle, XCircle, RefreshCw, AlertCircle
+  MapPin,
+  Calendar,
+  Clock,
+  Phone,
+  User,
+  MessageCircle,
+  XCircle,
+  RefreshCw,
+  AlertCircle,
+  Search,
+  CheckCircle2,
+  Loader2,
+  CircleDot,
+  RotateCcw,
 } from 'lucide-react';
 
 const statusConfig = {
@@ -37,7 +51,7 @@ const statusConfig = {
     dot: 'bg-green-500',
   },
   cancelled: {
-    label: 'Cancelled',
+    label: 'Canceled',
     bg: 'bg-red-100',
     text: 'text-red-800',
     border: 'border-red-200',
@@ -45,20 +59,78 @@ const statusConfig = {
   },
 };
 
+const statusSteps = [
+  { key: 'pending', label: 'Pending', icon: CircleDot },
+  { key: 'accepted', label: 'Accepted', icon: CheckCircle2 },
+  { key: 'in-progress', label: 'In Progress', icon: Loader2 },
+  { key: 'completed', label: 'Completed', icon: CheckCircle2 },
+];
+
 const StatusBadge = ({ status }) => {
   const config = statusConfig[status] || statusConfig.pending;
   return (
-    <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold border ${config.bg} ${config.text} ${config.border}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-sm font-semibold border ${config.bg} ${config.text} ${config.border}`}
+    >
       <span className={`w-2 h-2 rounded-full ${config.dot}`}></span>
       {config.label}
     </span>
   );
 };
 
+const BookingTimeline = ({ status }) => {
+  if (status === 'cancelled') {
+    return (
+      <div className="mt-4 p-3 rounded-xl border border-red-200 bg-red-50 text-red-700 flex items-center gap-2 text-sm font-semibold">
+        <XCircle size={16} />
+        Booking canceled
+      </div>
+    );
+  }
+
+  const currentIndex = statusSteps.findIndex((item) => item.key === status);
+
+  return (
+    <div className="mt-4">
+      <div className="flex items-center gap-1 sm:gap-2 overflow-x-auto pb-1">
+        {statusSteps.map((step, index) => {
+          const active = index <= currentIndex;
+          const Icon = step.icon;
+
+          return (
+            <div key={step.key} className="flex items-center min-w-max">
+              <div
+                className={`w-8 h-8 rounded-full flex items-center justify-center border ${
+                  active
+                    ? 'bg-gradient-to-br from-purple-600 to-blue-600 text-white border-transparent'
+                    : 'bg-gray-100 text-gray-400 border-gray-200'
+                }`}
+              >
+                <Icon size={14} className={step.key === 'in-progress' && active ? 'animate-spin' : ''} />
+              </div>
+              {index < statusSteps.length - 1 && (
+                <div className={`w-8 sm:w-12 h-1 rounded-full ${active ? 'bg-blue-500' : 'bg-gray-200'}`} />
+              )}
+            </div>
+          );
+        })}
+      </div>
+      <div className="flex justify-between mt-2 text-[11px] sm:text-xs text-gray-500">
+        {statusSteps.map((step) => (
+          <span key={step.key}>{step.label}</span>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 const formatDate = (dateStr) => {
   if (!dateStr) return 'N/A';
   return new Date(dateStr).toLocaleDateString('en-US', {
-    weekday: 'short', year: 'numeric', month: 'short', day: 'numeric',
+    weekday: 'short',
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
   });
 };
 
@@ -66,54 +138,208 @@ const formatTime = (timeStr) => {
   if (!timeStr) return 'N/A';
   try {
     return new Date(`2000-01-01T${timeStr}`).toLocaleTimeString('en-US', {
-      hour: 'numeric', minute: '2-digit', hour12: true,
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
     });
   } catch {
     return timeStr;
   }
 };
 
-// Progress Steps
-const ProgressBar = ({ status }) => {
-  const steps = ['pending', 'accepted', 'in-progress', 'completed'];
-  const currentIndex = steps.indexOf(status);
-  const isCancelled = status === 'cancelled';
+const tabConfig = {
+  active: {
+    title: 'Active Bookings',
+    matcher: (status) => ['pending', 'accepted', 'in-progress'].includes(status),
+  },
+  completed: {
+    title: 'Completed Bookings',
+    matcher: (status) => status === 'completed',
+  },
+  cancelled: {
+    title: 'Canceled Bookings',
+    matcher: (status) => status === 'cancelled',
+  },
+};
 
-  if (isCancelled) {
-    return (
-      <div className="flex items-center gap-2 mt-3">
-        <XCircle size={16} className="text-red-500" />
-        <span className="text-red-500 text-sm font-medium">Booking Cancelled</span>
+const CancelBookingModal = ({ isOpen, isClosing, onClose, onConfirm, loading }) => (
+  <div
+    className={`fixed inset-0 z-[70] flex items-center justify-center p-4 transition-opacity duration-200 ${
+      isOpen && !isClosing ? 'opacity-100' : 'opacity-0 pointer-events-none'
+    }`}
+  >
+    <div className="absolute inset-0 bg-black/45" onClick={onClose} />
+    <div
+      className={`relative w-full max-w-md rounded-2xl border border-white/25 bg-gradient-to-br from-purple-700/70 to-indigo-800/70 backdrop-blur-xl p-6 text-white shadow-2xl transition-all duration-200 ${
+        isOpen && !isClosing ? 'scale-100 translate-y-0' : 'scale-95 translate-y-2'
+      }`}
+    >
+      <h3 className="text-2xl font-bold">Cancel Booking?</h3>
+      <p className="text-white/85 mt-2">Are you sure you want to cancel this booking?</p>
+      <div className="mt-6 flex flex-col sm:flex-row gap-3">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={loading}
+          className="flex-1 bg-red-500 hover:bg-red-600 disabled:bg-red-400 text-white py-2.5 rounded-lg font-semibold transition"
+        >
+          {loading ? 'Cancelling...' : 'Yes'}
+        </button>
+        <button
+          type="button"
+          onClick={onClose}
+          className="flex-1 bg-white/15 hover:bg-white/25 text-white py-2.5 rounded-lg font-semibold transition"
+        >
+          No
+        </button>
       </div>
-    );
-  }
+    </div>
+  </div>
+);
+
+const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick }) => {
+  const showTechnicianDetails = ['accepted', 'in-progress', 'completed'].includes(booking.status);
+  const canCancel = booking.status === 'pending' || booking.status === 'accepted';
+  const canRebook = booking.status === 'completed' || booking.status === 'cancelled';
 
   return (
-    <div className="mt-4">
-      <div className="flex items-center gap-0">
-        {steps.map((step, index) => (
-          <div key={step} className="flex items-center flex-1 last:flex-none">
-            <div className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold flex-shrink-0 ${
-              index <= currentIndex
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-200 text-gray-500'
-            }`}>
-              {index < currentIndex ? '✓' : index + 1}
-            </div>
-            {index < steps.length - 1 && (
-              <div className={`flex-1 h-1 mx-1 ${
-                index < currentIndex ? 'bg-blue-600' : 'bg-gray-200'
-              }`} />
-            )}
+    <div className="bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition">
+      <div className="bg-blue-50 px-4 sm:px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-blue-100">
+        <div className="flex items-center gap-3">
+          <span className="text-2xl">{booking.service?.icon || '🔧'}</span>
+          <div>
+            <h3 className="text-lg sm:text-xl font-bold text-blue-700">{booking.service?.name || 'Service'}</h3>
+            <p className="text-gray-500 text-sm">Booking #{booking.id}</p>
           </div>
-        ))}
+        </div>
+        <StatusBadge status={booking.status} />
       </div>
-      <div className="flex justify-between mt-1">
-        {steps.map((step) => (
-          <span key={step} className="text-xs text-gray-500 capitalize">
-            {step.replace('-', ' ')}
-          </span>
-        ))}
+
+      <div className="p-4 sm:p-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
+          <div className="flex items-center gap-2 text-gray-700">
+            <Calendar size={16} className="text-blue-500 flex-shrink-0" />
+            <span className="text-sm">
+              <strong>Date:</strong> {formatDate(booking.booking_date)}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-gray-700">
+            <Clock size={16} className="text-blue-500 flex-shrink-0" />
+            <span className="text-sm">
+              <strong>Time:</strong> {formatTime(booking.booking_time)}
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2 text-gray-700">
+            <MapPin size={16} className="text-blue-500 flex-shrink-0" />
+            <span className="text-sm">
+              <strong>Location:</strong> {booking.location}
+            </span>
+          </div>
+
+          {booking.total_amount && (
+            <div className="flex items-center gap-2 text-gray-700">
+              <span className="text-blue-500 font-bold text-sm flex-shrink-0">NPR</span>
+              <span className="text-sm">
+                <strong>Amount:</strong> {Number(booking.total_amount).toLocaleString()}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {booking.description && (
+          <div className="bg-gray-50 rounded-lg p-3 mb-4">
+            <p className="text-gray-600 text-sm">
+              <strong>Description:</strong> {booking.description}
+            </p>
+          </div>
+        )}
+
+        {booking.photo_url && (
+          <div className="mb-4">
+            <p className="text-sm font-semibold text-gray-700 mb-2">Problem Photo</p>
+            <img
+              src={getImageUrl(booking.photo_url)}
+              alt={`Booking ${booking.id} problem`}
+              className="w-full max-w-sm h-44 object-cover rounded-xl border border-gray-200"
+              loading="lazy"
+            />
+          </div>
+        )}
+
+        {showTechnicianDetails && booking.technician ? (
+          <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-4">
+            <h4 className="text-blue-700 font-bold text-sm mb-3 flex items-center gap-2">
+              <User size={16} />
+              Your Technician
+            </h4>
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0 overflow-hidden">
+                {booking.technician.profile_image ? (
+                  <img
+                    src={getImageUrl(booking.technician.profile_image)}
+                    alt={booking.technician.name}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  booking.technician.name?.charAt(0).toUpperCase()
+                )}
+              </div>
+              <div className="flex-1 min-w-0">
+                <p className="font-bold text-gray-800 truncate">{booking.technician.name}</p>
+                {booking.technician.phone && (
+                  <p className="text-gray-600 text-sm flex items-center gap-1 mt-1">
+                    <Phone size={13} />
+                    {booking.technician.phone}
+                  </p>
+                )}
+                {booking.technician.rating && (
+                  <p className="text-yellow-500 text-sm mt-1">★ {booking.technician.rating} rating</p>
+                )}
+              </div>
+              <button
+                className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-semibold"
+                onClick={() => toast('Messaging feature coming soon!', { icon: '💬' })}
+              >
+                <MessageCircle size={16} />
+                Message
+              </button>
+            </div>
+          </div>
+        ) : booking.status === 'pending' ? (
+          <div className="bg-yellow-50 border border-yellow-100 rounded-xl p-4 mb-4">
+            <p className="text-yellow-700 text-sm flex items-center gap-2">
+              <Clock size={15} />
+              Waiting for a technician to be assigned. We will notify you once confirmed.
+            </p>
+          </div>
+        ) : null}
+
+        <BookingTimeline status={booking.status} />
+
+        <div className="mt-4 pt-4 border-t border-gray-100 flex flex-wrap gap-3">
+          {canCancel && (
+            <button
+              onClick={() => onCancelClick(booking)}
+              disabled={cancellingId === booking.id}
+              className="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-4 py-2 rounded-lg transition font-semibold text-sm disabled:opacity-50"
+            >
+              <XCircle size={16} />
+              {cancellingId === booking.id ? 'Cancelling...' : 'Cancel Booking'}
+            </button>
+          )}
+
+          {canRebook && (
+            <button
+              onClick={() => onRebookClick(booking)}
+              className="flex items-center gap-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 px-4 py-2 rounded-lg transition font-semibold text-sm"
+            >
+              <RotateCcw size={16} />
+              Rebook
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -125,8 +351,14 @@ const MyBookings = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [cancellingId, setCancellingId] = useState(null);
+  const [activeTab, setActiveTab] = useState('active');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [dateFilter, setDateFilter] = useState('');
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelModalClosing, setCancelModalClosing] = useState(false);
+  const [rebookService, setRebookService] = useState(null);
+  const [isRebookOpen, setIsRebookOpen] = useState(false);
 
-  // Check auth on mount
   useEffect(() => {
     const token = localStorage.getItem('token');
     const user = JSON.parse(localStorage.getItem('user') || 'null');
@@ -137,7 +369,7 @@ const MyBookings = () => {
     }
 
     fetchBookings();
-  }, []);
+  }, [navigate]);
 
   const fetchBookings = async () => {
     setLoading(true);
@@ -155,20 +387,33 @@ const MyBookings = () => {
     }
   };
 
-  const handleCancel = async (bookingId) => {
-    if (!window.confirm('Are you sure you want to cancel this booking?')) return;
+  const openCancelModal = (booking) => {
+    setCancelModalClosing(false);
+    setCancelTarget(booking);
+  };
 
-    setCancellingId(bookingId);
+  const closeCancelModal = () => {
+    setCancelModalClosing(true);
+    window.setTimeout(() => {
+      setCancelTarget(null);
+      setCancelModalClosing(false);
+    }, 180);
+  };
+
+  const confirmCancel = async () => {
+    if (!cancelTarget?.id) return;
+
+    setCancellingId(cancelTarget.id);
     try {
-      const response = await customerAPI.cancelBooking(bookingId);
+      const response = await customerAPI.cancelBooking(cancelTarget.id);
       if (response.data.success) {
-        toast.success('Booking cancelled successfully.');
-        // Update local state
         setBookings((prev) =>
-          prev.map((b) =>
-            b.id === bookingId ? { ...b, status: 'cancelled' } : b
+          prev.map((booking) =>
+            booking.id === cancelTarget.id ? { ...booking, status: 'cancelled' } : booking
           )
         );
+        toast.success('Booking canceled successfully');
+        closeCancelModal();
       }
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to cancel booking.');
@@ -177,39 +422,98 @@ const MyBookings = () => {
     }
   };
 
-  const canCancel = (status) => status === 'pending' || status === 'accepted';
+  const handleRebook = (booking) => {
+    if (!booking?.service?.id) {
+      toast.error('Service details are missing for this booking.');
+      return;
+    }
+    setRebookService(booking.service);
+    setIsRebookOpen(true);
+  };
 
-  // Show technician details only after accepted
-  const showTechnicianDetails = (status) =>
-    status === 'accepted' || status === 'in-progress' || status === 'completed';
+  const filteredBookings = useMemo(() => {
+    const query = searchTerm.trim().toLowerCase();
+
+    const tabFiltered = bookings.filter((booking) => tabConfig[activeTab].matcher(booking.status));
+
+    return tabFiltered.filter((booking) => {
+      const serviceName = booking.service?.name?.toLowerCase() || '';
+      const location = booking.location?.toLowerCase() || '';
+      const matchesText = !query || serviceName.includes(query) || location.includes(query);
+      const matchesDate = !dateFilter || booking.booking_date === dateFilter;
+      return matchesText && matchesDate;
+    });
+  }, [bookings, activeTab, searchTerm, dateFilter]);
+
+  const counts = useMemo(() => {
+    return {
+      active: bookings.filter((booking) => tabConfig.active.matcher(booking.status)).length,
+      completed: bookings.filter((booking) => tabConfig.completed.matcher(booking.status)).length,
+      cancelled: bookings.filter((booking) => tabConfig.cancelled.matcher(booking.status)).length,
+    };
+  }, [bookings]);
 
   return (
-    <div className="pt-20 min-h-screen bg-gray-50 py-12">
-      <div className="container mx-auto max-w-4xl px-4">
-        {/* Header */}
-        <div className="flex items-center justify-between mb-8">
+    <div className="pt-28 sm:pt-32 min-h-screen bg-gray-50 pb-8 sm:pb-12">
+      <div className="container mx-auto max-w-5xl px-4">
+        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
           <div>
-            <h1 className="text-4xl font-bold text-blue-700">My Bookings</h1>
+            <h1 className="text-3xl sm:text-4xl font-bold text-blue-700 leading-tight">My Bookings</h1>
             <p className="text-gray-500 mt-1">Track and manage your service requests</p>
           </div>
           <button
             onClick={fetchBookings}
             disabled={loading}
-            className="flex items-center gap-2 text-blue-600 hover:text-blue-800 font-semibold transition"
+            className="self-start sm:self-auto flex items-center gap-2 text-blue-600 hover:text-blue-800 font-semibold transition"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
             Refresh
           </button>
         </div>
 
-        {/* Loading */}
+        <div className="bg-white rounded-2xl shadow-md p-3 sm:p-4 mb-5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+            <div className="relative">
+              <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
+              <input
+                type="text"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Search by service or location"
+                className="w-full bg-white text-gray-800 placeholder:text-gray-400 pl-9 pr-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+              />
+            </div>
+            <input
+              type="date"
+              value={dateFilter}
+              onChange={(e) => setDateFilter(e.target.value)}
+              className="w-full bg-white text-gray-800 px-3 py-2.5 rounded-lg border border-gray-200 focus:outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+            {Object.entries(tabConfig).map(([key, value]) => (
+              <button
+                key={key}
+                onClick={() => setActiveTab(key)}
+                className={`px-4 py-2.5 rounded-xl text-sm font-semibold transition ${
+                  activeTab === key
+                    ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white shadow'
+                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                }`}
+              >
+                {value.title} ({counts[key]})
+              </button>
+            ))}
+          </div>
+        </div>
+
         {loading && (
-          <div className="flex justify-center items-center py-20">
+          <div className="flex justify-center items-center py-16">
             <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600"></div>
           </div>
         )}
 
-        {/* Error */}
         {error && (
           <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3 mb-6">
             <AlertCircle size={20} className="text-red-500" />
@@ -217,13 +521,12 @@ const MyBookings = () => {
           </div>
         )}
 
-        {/* Empty State */}
         {!loading && !error && bookings.length === 0 && (
-          <div className="bg-white rounded-2xl shadow p-16 text-center">
+          <div className="bg-white rounded-2xl shadow p-12 text-center">
             <div className="text-6xl mb-4">📋</div>
             <h2 className="text-2xl font-bold text-gray-700 mb-2">No Bookings Yet</h2>
             <p className="text-gray-500 mb-6">
-              You haven't booked any services yet. Browse our services to get started.
+              You have not booked any services yet. Browse our services to get started.
             </p>
             <button
               onClick={() => navigate('/services')}
@@ -234,141 +537,44 @@ const MyBookings = () => {
           </div>
         )}
 
-        {/* Bookings List */}
-        {!loading && bookings.length > 0 && (
-          <div className="space-y-6">
-            {bookings.map((booking) => (
-              <div
+        {!loading && !error && bookings.length > 0 && filteredBookings.length === 0 && (
+          <div className="bg-white rounded-2xl shadow p-10 text-center text-gray-600">
+            No bookings found for the selected filters.
+          </div>
+        )}
+
+        {!loading && filteredBookings.length > 0 && (
+          <div className="space-y-5">
+            {filteredBookings.map((booking) => (
+              <BookingCard
                 key={booking.id}
-                className="bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition"
-              >
-                {/* Card Header */}
-                <div className="bg-blue-50 px-6 py-4 flex items-center justify-between border-b border-blue-100">
-                  <div className="flex items-center gap-3">
-                    <span className="text-2xl">{booking.service?.icon || '🔧'}</span>
-                    <div>
-                      <h3 className="text-xl font-bold text-blue-700">
-                        {booking.service?.name || 'Service'}
-                      </h3>
-                      <p className="text-gray-500 text-sm">Booking #{booking.id}</p>
-                    </div>
-                  </div>
-                  <StatusBadge status={booking.status} />
-                </div>
-
-                {/* Card Body */}
-                <div className="p-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
-                    {/* Date */}
-                    <div className="flex items-center gap-2 text-gray-700">
-                      <Calendar size={16} className="text-blue-500 flex-shrink-0" />
-                      <span className="text-sm">
-                        <strong>Date:</strong> {formatDate(booking.booking_date)}
-                      </span>
-                    </div>
-
-                    {/* Time */}
-                    <div className="flex items-center gap-2 text-gray-700">
-                      <Clock size={16} className="text-blue-500 flex-shrink-0" />
-                      <span className="text-sm">
-                        <strong>Time:</strong> {formatTime(booking.booking_time)}
-                      </span>
-                    </div>
-
-                    {/* Location */}
-                    <div className="flex items-center gap-2 text-gray-700">
-                      <MapPin size={16} className="text-blue-500 flex-shrink-0" />
-                      <span className="text-sm">
-                        <strong>Location:</strong> {booking.location}
-                      </span>
-                    </div>
-
-                    {/* Amount */}
-                    {booking.total_amount && (
-                      <div className="flex items-center gap-2 text-gray-700">
-                        <span className="text-blue-500 font-bold text-sm flex-shrink-0">रू</span>
-                        <span className="text-sm">
-                          <strong>Amount:</strong> NPR {Number(booking.total_amount).toLocaleString()}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Description */}
-                  {booking.description && (
-                    <div className="bg-gray-50 rounded-lg p-3 mb-4">
-                      <p className="text-gray-600 text-sm">
-                        <strong>Description:</strong> {booking.description}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Technician Details - only shown after accepted */}
-                  {showTechnicianDetails(booking.status) && booking.technician ? (
-                    <div className="bg-blue-50 border border-blue-100 rounded-xl p-4 mb-4">
-                      <h4 className="text-blue-700 font-bold text-sm mb-3 flex items-center gap-2">
-                        <User size={16} />
-                        Your Technician
-                      </h4>
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-white font-bold text-lg flex-shrink-0">
-                          {booking.technician.name?.charAt(0).toUpperCase()}
-                        </div>
-                        <div className="flex-1">
-                          <p className="font-bold text-gray-800">{booking.technician.name}</p>
-                          {booking.technician.phone && (
-                            <p className="text-gray-600 text-sm flex items-center gap-1 mt-1">
-                              <Phone size={13} />
-                              {booking.technician.phone}
-                            </p>
-                          )}
-                          {booking.technician.rating && (
-                            <p className="text-yellow-500 text-sm mt-1">
-                              ★ {booking.technician.rating} rating
-                            </p>
-                          )}
-                        </div>
-                        {/* Message Button - Phase 2 with real-time chat */}
-                        <button
-                          className="flex items-center gap-2 bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-semibold"
-                          onClick={() => toast('Messaging feature coming soon!', { icon: '💬' })}
-                        >
-                          <MessageCircle size={16} />
-                          Message
-                        </button>
-                      </div>
-                    </div>
-                  ) : booking.status === 'pending' ? (
-                    <div className="bg-yellow-50 border border-yellow-100 rounded-xl p-4 mb-4">
-                      <p className="text-yellow-700 text-sm flex items-center gap-2">
-                        <Clock size={15} />
-                        Waiting for a technician to be assigned. We'll notify you once confirmed.
-                      </p>
-                    </div>
-                  ) : null}
-
-                  {/* Progress Bar */}
-                  <ProgressBar status={booking.status} />
-
-                  {/* Actions */}
-                  {canCancel(booking.status) && (
-                    <div className="mt-4 pt-4 border-t border-gray-100">
-                      <button
-                        onClick={() => handleCancel(booking.id)}
-                        disabled={cancellingId === booking.id}
-                        className="flex items-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-4 py-2 rounded-lg transition font-semibold text-sm disabled:opacity-50"
-                      >
-                        <XCircle size={16} />
-                        {cancellingId === booking.id ? 'Cancelling...' : 'Cancel Booking'}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
+                booking={booking}
+                cancellingId={cancellingId}
+                onCancelClick={openCancelModal}
+                onRebookClick={handleRebook}
+              />
             ))}
           </div>
         )}
       </div>
+
+      <CancelBookingModal
+        isOpen={Boolean(cancelTarget)}
+        isClosing={cancelModalClosing}
+        onClose={closeCancelModal}
+        onConfirm={confirmCancel}
+        loading={cancellingId === cancelTarget?.id}
+      />
+
+      <BookingModal
+        isOpen={isRebookOpen}
+        service={rebookService}
+        onClose={() => setIsRebookOpen(false)}
+        onSuccess={() => {
+          setIsRebookOpen(false);
+          fetchBookings();
+        }}
+      />
     </div>
   );
 };

@@ -29,6 +29,7 @@ const createBooking = async (req, res) => {
   try {
     const customerId = req.user.id;
     const { service_id, booking_date, booking_time, location, description } = req.body;
+    const photoUrl = req.file ? `/uploads/${req.file.filename}` : null;
 
     // Validate required fields
     if (!service_id || !booking_date || !booking_time || !location) {
@@ -55,6 +56,7 @@ const createBooking = async (req, res) => {
       booking_time,
       location,
       description: description || null,
+      photo_url: photoUrl,
       status: 'pending',
       total_amount: service.base_price,
     });

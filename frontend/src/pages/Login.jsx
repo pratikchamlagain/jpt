@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { toast } from 'react-hot-toast';
 import { authAPI } from '../services/api';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 
@@ -36,11 +35,10 @@ const Login = () => {
 
         localStorage.setItem('token', token);
         localStorage.setItem('user', JSON.stringify(user));
+        window.dispatchEvent(new Event('auth-changed'));
 
-        toast.success(`Welcome back, ${user?.name || 'User'}!`, { duration: 2500 });
-
-        // Technicians with first_login → reset password
-        if (user.first_login) {
+        // Only technicians are required to reset on first login.
+        if (user.role === 'technician' && user.first_login) {
           navigate('/reset-password', { replace: true });
           return;
         }

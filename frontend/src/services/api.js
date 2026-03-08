@@ -24,9 +24,14 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
+    const status = error.response?.status;
+    const requestUrl = error.config?.url || '';
+    const isAdminRequest = requestUrl.includes('/admin/');
+
+    if (status === 401 || (status === 403 && isAdminRequest)) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
+      window.dispatchEvent(new Event('auth-changed'));
       window.location.href = '/login';
     }
     return Promise.reject(error);
@@ -48,7 +53,12 @@ export const customerAPI = {
   getServices: () => api.get('/customer/services'),
 
   // Bookings
-  createBooking: (data) => api.post('/customer/bookings', data),
+  createBooking: (data) => {
+    const config = data instanceof FormData
+      ? { headers: { 'Content-Type': 'multipart/form-data' } }
+      : undefined;
+    return api.post('/customer/bookings', data, config);
+  },
   getMyBookings: () => api.get('/customer/bookings'),
   cancelBooking: (id) => api.put(`/customer/bookings/${id}/cancel`),
 

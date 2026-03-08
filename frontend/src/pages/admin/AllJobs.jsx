@@ -7,18 +7,29 @@ const AllJobs = () => {
   const [jobs, setJobs] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState('all');
+  const [error, setError] = useState('');
+  const [selectedJob, setSelectedJob] = useState(null);
+  const [showReassignModal, setShowReassignModal] = useState(false);
 
   useEffect(() => {
     const fetchJobs = async () => {
+      setLoading(true);
+      setError('');
       try {
         const params = filter !== 'all' ? { status: filter } : {};
         const response = await adminAPI.getAllBookings(params);
-        
+
         if (response.data.success) {
-          setJobs(response.data.data.bookings || []);
+          const bookingsPayload = response.data?.data?.bookings ?? response.data?.data ?? [];
+          setJobs(Array.isArray(bookingsPayload) ? bookingsPayload : []);
+        } else {
+          setJobs([]);
+          setError(response.data?.message || 'Failed to fetch jobs.');
         }
       } catch (error) {
         console.error('Error fetching jobs:', error);
+        setJobs([]);
+        setError(error.response?.data?.message || 'Unable to load jobs right now.');
       } finally {
         setLoading(false);
       }
@@ -72,6 +83,12 @@ const AllJobs = () => {
         </div>
       </div>
 
+      {error && (
+        <div className="glass-card border border-red-400/30 p-4">
+          <p className="text-red-300 text-sm">{error}</p>
+        </div>
+      )}
+
       {/* Jobs List */}
       {jobs.length === 0 ? (
         <div className="glass-card p-12 text-center">
@@ -123,6 +140,15 @@ const AllJobs = () => {
 
                 {/* Action Buttons */}
                 <div className="flex gap-2">
+                  <button
+                    onClick={() => {
+                      setSelectedJob(job);
+                      setShowReassignModal(true);
+                    }}
+                    className="bg-white/10 hover:bg-white/20 text-white text-sm px-4 py-2 rounded-lg"
+                  >
+                    Assign Technician
+                  </button>
                   <button className="btn-primary text-sm px-4 py-2 flex items-center gap-2">
                     <MessageCircle size={16} />
                     Chat
@@ -161,6 +187,22 @@ const AllJobs = () => {
           ))}
         </div>
       )}
+
+      <ReassignTechnicianModal
+        job={selectedJob}
+        isOpen={showReassignModal}
+        onClose={() => {
+          setShowReassignModal(false);
+          setSelectedJob(null);
+        }}
+        onSuccess={async () => {
+          const params = filter !== 'all' ? { status: filter } : {};
+          const response = await adminAPI.getAllBookings(params);
+          if (response.data.success) {
+            setJobs(response.data.data.bookings || []);
+          }
+        }}
+      />
     </div>
   );
 };

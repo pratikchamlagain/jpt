@@ -3,8 +3,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { customerAPI } from '../../services/api';
-import { toast } from 'react-hot-toast';
 import { User, Mail, Phone, MapPin, Lock, Upload, Check, AlertCircle } from 'lucide-react';
+import { getImageUrl } from '../../utils/imageHelper';
 
 const Profile = () => {
   const navigate = useNavigate();
@@ -45,12 +45,7 @@ const Profile = () => {
     });
 
     if (user.profile_image) {
-      const apiBase = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-      const backendUrl = apiBase.replace('/api', '');
-      const path = user.profile_image.startsWith('http')
-        ? user.profile_image
-        : `${backendUrl}${user.profile_image.startsWith('/') ? '' : '/'}${user.profile_image}`;
-      setImagePreview(path);
+      setImagePreview(getImageUrl(user.profile_image));
     }
   }, []);
 
@@ -100,7 +95,6 @@ const Profile = () => {
         const currentUser = JSON.parse(localStorage.getItem('user') || '{}');
         const updatedUser = { ...currentUser, ...response.data.data };
         localStorage.setItem('user', JSON.stringify(updatedUser));
-        toast.success('Profile updated successfully!');
         setProfileImage(null);
       }
     } catch (err) {
@@ -131,7 +125,6 @@ const Profile = () => {
       });
 
       if (response.data.success) {
-        toast.success('Password changed successfully!');
         setPasswordData({ currentPassword: '', newPassword: '', confirmPassword: '' });
       }
     } catch (err) {
@@ -144,7 +137,7 @@ const Profile = () => {
   const user = JSON.parse(localStorage.getItem('user') || '{}');
 
   return (
-    <div className="pt-20 min-h-screen bg-gray-50 py-12">
+    <div className="pt-28 sm:pt-32 min-h-screen bg-gray-50 pb-12">
       <div className="container mx-auto max-w-3xl px-4">
         {/* Header */}
         <div className="mb-8">

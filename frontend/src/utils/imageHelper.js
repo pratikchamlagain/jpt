@@ -16,12 +16,15 @@ export const getImageUrl = (imagePath) => {
     return imagePath;
   }
 
+  // Normalize accidental Windows-style backslashes from persisted paths.
+  const normalizedPath = String(imagePath).replace(/\\/g, '/');
+
   // If it's a relative path, prepend backend URL
   const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
   const backendUrl = apiBaseUrl.replace('/api', ''); // Remove /api suffix
   
   // Ensure path starts with /
-  const path = imagePath.startsWith('/') ? imagePath : `/${imagePath}`;
+  const path = normalizedPath.startsWith('/') ? normalizedPath : `/${normalizedPath}`;
   
   return `${backendUrl}${path}`;
 };

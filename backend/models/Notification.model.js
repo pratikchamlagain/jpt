@@ -19,6 +19,15 @@ module.exports = (sequelize) => {
     },
     type: {
       type: DataTypes.ENUM(
+        // Customer booking flow
+        'welcome',
+        'booking_confirmed',
+        'booking_cancelled',
+        'booking_rescheduled',
+        'technician_assigned',
+        'technician_on_the_way',
+        'job_started',
+        'new_review_reminder',
         // Profile & Account
         'profile_updated',
         'password_changed',
