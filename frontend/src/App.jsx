@@ -1,16 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
-  BrowserRouter,
-  Navigate,
-  Outlet,
-  Route,
-  Routes,
-  useLocation,
-  useNavigate,
+  BrowserRouter, Navigate, Outlet, Route, Routes,
+  useLocation, useNavigate,
 } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
-// Customer Pages
 import Landing from './pages/customer/Landing.jsx';
 import Home from './pages/customer/Home.jsx';
 import Services from './pages/customer/Services.jsx';
@@ -18,13 +12,11 @@ import MyBookings from './pages/customer/MyBookings.jsx';
 import Contact from './pages/customer/Contact.jsx';
 import Profile from './pages/customer/Profile.jsx';
 
-// Auth Pages
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
 import ForgotPassword from './pages/ForgotPassword.jsx';
 import ResetPassword from './pages/ResetPassword.jsx';
 
-// Admin Pages
 import AdminLayout from './components/admin/common/layout/AdminLayout.jsx';
 import Overview from './pages/admin/Overview.jsx';
 import AllJobs from './pages/admin/AllJobs.jsx';
@@ -34,12 +26,10 @@ import Messages from './pages/admin/Messages.jsx';
 import Revenue from './pages/admin/Revenue.jsx';
 import Settings from './pages/admin/Settings.jsx';
 
-// Customer Components
 import Navbar from './components/customer/Navbar.jsx';
 import Footer from './components/customer/Footer.jsx';
 import BookingModal from './components/customer/BookingModal.jsx';
 
-// ─── Helpers ──────────────────────────────────────────────────────────────────
 const getStoredUser = () => {
   try { return JSON.parse(localStorage.getItem('user') || 'null'); }
   catch { return null; }
@@ -55,13 +45,8 @@ const useAuth = () => {
   const readAuth = () => {
     const token = localStorage.getItem('token');
     const user = getStoredUser();
-    return {
-      token,
-      user,
-      isLoggedIn: Boolean(token && user),
-    };
+    return { token, user, isLoggedIn: Boolean(token && user) };
   };
-
   const [auth, setAuth] = useState(readAuth);
 
   useEffect(() => {
@@ -72,12 +57,10 @@ const useAuth = () => {
       sessionStorage.setItem(sessionKey, '1');
       setAuth({ token: null, user: null, isLoggedIn: false });
     }
-
     const syncAuth = () => setAuth(readAuth());
     window.addEventListener('storage', syncAuth);
     window.addEventListener('focus', syncAuth);
     window.addEventListener('auth-changed', syncAuth);
-
     return () => {
       window.removeEventListener('storage', syncAuth);
       window.removeEventListener('focus', syncAuth);
@@ -94,74 +77,20 @@ const useAuth = () => {
   return { ...auth, logout, refreshAuth: () => setAuth(readAuth()) };
 };
 
-const RootRoute = ({ onServiceClick, auth }) => {
+// / → Landing for visitors, redirect to dashboard if already logged in
+const RootRoute = ({ auth }) => {
   const liveUser = getStoredUser() || auth?.user;
-  if (liveUser?.role && liveUser.role !== 'customer') {
-    return <Navigate to={getRoleHome(liveUser.role)} replace />;
-  }
-  return <Home onServiceClick={onServiceClick} />;
+  if (liveUser?.role) return <Navigate to={getRoleHome(liveUser.role)} replace />;
+  return <Landing />;
 };
 
 const CustomerOrPublicRoute = ({ children, auth }) => {
   const liveUser = getStoredUser() || auth?.user;
-  if (liveUser?.role && liveUser.role !== 'customer') {
+  if (liveUser?.role && liveUser.role !== 'customer')
     return <Navigate to={getRoleHome(liveUser.role)} replace />;
-  }
   return children;
 };
 
-const SessionDebugBadge = () => {
-  const navigate = useNavigate();
-  const [session, setSession] = useState({ role: 'none', hasToken: false });
-
-  useEffect(() => {
-    const sync = () => {
-      const token = localStorage.getItem('token');
-      const user = getStoredUser();
-      setSession({ role: user?.role || 'none', hasToken: Boolean(token) });
-    };
-
-    sync();
-    window.addEventListener('storage', sync);
-    window.addEventListener('focus', sync);
-    window.addEventListener('auth-changed', sync);
-
-    return () => {
-      window.removeEventListener('storage', sync);
-      window.removeEventListener('focus', sync);
-      window.removeEventListener('auth-changed', sync);
-    };
-  }, []);
-
-  if (!import.meta.env.DEV) return null;
-
-  const clearSession = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    window.dispatchEvent(new Event('auth-changed'));
-    navigate('/', { replace: true });
-  };
-
-  return (
-    <div className="fixed bottom-3 right-3 z-[9999] rounded-lg border border-black/15 bg-black/80 px-3 py-2 text-[11px] text-white shadow-lg backdrop-blur-sm">
-      <p>
-        role: <span className="font-semibold">{session.role}</span>
-      </p>
-      <p>
-        token: <span className="font-semibold">{session.hasToken ? 'yes' : 'no'}</span>
-      </p>
-      <button
-        type="button"
-        onClick={clearSession}
-        className="mt-2 w-full rounded bg-red-500/80 px-2 py-1 text-[10px] font-semibold text-white hover:bg-red-500"
-      >
-        Clear Session
-      </button>
-    </div>
-  );
-};
-
-// ─── Technician Placeholder ───────────────────────────────────────────────────
 const TechnicianPlaceholder = () => {
   const navigate = useNavigate();
   const handleLogout = () => {
@@ -185,45 +114,55 @@ const TechnicianPlaceholder = () => {
   );
 };
 
-// ─── Protected Route (Admin / Technician) ────────────────────────────────────
 const ProtectedRoute = ({ allowedRoles, children, auth }) => {
   const location = useLocation();
   const liveToken = localStorage.getItem('token') || auth?.token;
   const liveUser = getStoredUser() || auth?.user;
-
   if (!liveToken || !liveUser) return <Navigate to="/login" replace state={{ from: location }} />;
   if (liveUser.role === 'technician' && liveUser.first_login && location.pathname !== '/reset-password')
     return <Navigate to="/reset-password" replace />;
   if (allowedRoles && !allowedRoles.includes(liveUser.role))
     return <Navigate to={getRoleHome(liveUser.role)} replace />;
-
   return children;
 };
 
-// ─── Customer Protected Route ─────────────────────────────────────────────────
 const CustomerProtectedRoute = ({ children, auth }) => {
   const location = useLocation();
   const liveToken = localStorage.getItem('token') || auth?.token;
   const liveUser = getStoredUser() || auth?.user;
-
   if (!liveToken || !liveUser) return <Navigate to="/login" replace state={{ from: location }} />;
   if (liveUser.role !== 'customer') return <Navigate to={getRoleHome(liveUser.role)} replace />;
-
   return children;
 };
 
-// ─── Public Layout ────────────────────────────────────────────────────────────
+// With Navbar + Footer
 const PublicLayout = ({ onServiceClick }) => (
   <div className="min-h-screen flex flex-col bg-gray-50">
     <Navbar />
-    <main className="flex-1">
-      <Outlet context={{ onServiceClick }} />
-    </main>
+    <main className="flex-1"><Outlet context={{ onServiceClick }} /></main>
     <Footer />
   </div>
 );
 
-// ─── App ──────────────────────────────────────────────────────────────────────
+// Clean marketing layout for Landing — minimal nav, no footer
+const LandingLayout = () => (
+  <div className="min-h-screen flex flex-col">
+    <nav className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between sticky top-0 z-50 shadow-sm">
+      <div className="flex items-center gap-2">
+        <span className="text-2xl">🔧</span>
+        <span className="text-xl font-extrabold text-blue-700">Fixly</span>
+      </div>
+      <div className="flex items-center gap-3">
+        <a href="/login" className="text-gray-600 hover:text-blue-600 font-medium text-sm transition">Login</a>
+        <a href="/register" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-5 py-2 rounded-lg transition">
+          Get Started
+        </a>
+      </div>
+    </nav>
+    <main className="flex-1"><Outlet /></main>
+  </div>
+);
+
 function App() {
   const auth = useAuth();
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
@@ -239,68 +178,52 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* ── Public Customer Routes ── */}
-        <Route element={<PublicLayout onServiceClick={handleServiceClick} />}>
-          <Route path="/" element={<RootRoute onServiceClick={handleServiceClick} auth={auth} />} />
-          <Route
-            path="/home"
-            element={
-              <CustomerOrPublicRoute auth={auth}>
-                <Home onServiceClick={handleServiceClick} />
-              </CustomerOrPublicRoute>
-            }
-          />
-          <Route
-            path="/services"
-            element={
-              <CustomerOrPublicRoute auth={auth}>
-                <Services onServiceClick={handleServiceClick} />
-              </CustomerOrPublicRoute>
-            }
-          />
-          <Route
-            path="/contact"
-            element={
-              <CustomerOrPublicRoute auth={auth}>
-                <Contact />
-              </CustomerOrPublicRoute>
-            }
-          />
-
-          {/* Protected customer routes */}
-          <Route
-            path="/my-bookings"
-            element={
-              <CustomerProtectedRoute auth={auth}>
-                <MyBookings />
-              </CustomerProtectedRoute>
-            }
-          />
-          <Route
-            path="/profile"
-            element={
-              <CustomerProtectedRoute auth={auth}>
-                <Profile />
-              </CustomerProtectedRoute>
-            }
-          />
+        {/* Landing — clean marketing page */}
+        <Route element={<LandingLayout />}>
+          <Route path="/" element={<RootRoute auth={auth} />} />
         </Route>
 
-        {/* ── Auth Routes ── */}
+        {/* Customer pages — with Navbar + Footer */}
+        <Route element={<PublicLayout onServiceClick={handleServiceClick} />}>
+          <Route path="/home" element={
+            <CustomerOrPublicRoute auth={auth}>
+              <Home onServiceClick={handleServiceClick} />
+            </CustomerOrPublicRoute>
+          } />
+          <Route path="/services" element={
+            <CustomerOrPublicRoute auth={auth}>
+              <Services onServiceClick={handleServiceClick} />
+            </CustomerOrPublicRoute>
+          } />
+          <Route path="/contact" element={
+            <CustomerOrPublicRoute auth={auth}>
+              <Contact />
+            </CustomerOrPublicRoute>
+          } />
+          <Route path="/my-bookings" element={
+            <CustomerProtectedRoute auth={auth}>
+              <MyBookings />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/profile" element={
+            <CustomerProtectedRoute auth={auth}>
+              <Profile />
+            </CustomerProtectedRoute>
+          } />
+        </Route>
+
+        {/* Auth */}
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
 
-        {/* ── Admin Routes ── */}
-        <Route
-          path="/admin"
-          element={
-            <ProtectedRoute allowedRoles={['admin']} auth={auth}>
-              <AdminLayout />
-            </ProtectedRoute>
-          }
-        >
+        {/* Admin */}
+        <Route path="/admin" element={
+          <ProtectedRoute allowedRoles={['admin']} auth={auth}>
+            <AdminLayout />
+          </ProtectedRoute>
+        }>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<Overview />} />
           <Route path="jobs" element={<AllJobs />} />
@@ -311,15 +234,12 @@ function App() {
           <Route path="settings" element={<Settings />} />
         </Route>
 
-        {/* ── Technician Routes ── */}
-        <Route
-          path="/technician/dashboard"
-          element={
-            <ProtectedRoute allowedRoles={['technician']} auth={auth}>
-              <TechnicianPlaceholder />
-            </ProtectedRoute>
-          }
-        />
+        {/* Technician */}
+        <Route path="/technician/dashboard" element={
+          <ProtectedRoute allowedRoles={['technician']} auth={auth}>
+            <TechnicianPlaceholder />
+          </ProtectedRoute>
+        } />
 
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
@@ -332,7 +252,6 @@ function App() {
       />
 
       <Toaster position="top-right" toastOptions={{ duration: 2500 }} />
-      <SessionDebugBadge />
     </BrowserRouter>
   );
 }

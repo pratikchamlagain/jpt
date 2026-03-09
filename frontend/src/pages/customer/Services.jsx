@@ -134,9 +134,9 @@ const Services = ({ onServiceClick }) => {
 
                 {/* Details */}
                 <div className="p-6">
-                  <p className="text-gray-600 mb-4">
-                    {service.description || 'Professional service by verified technicians.'}
-                  </p>
+                  {service.description ? (
+                    <p className="text-gray-600 mb-4">{service.description}</p>
+                  ) : null}
 
                   {/* Price */}
                   <p className="font-bold text-blue-600 mb-5 text-lg">

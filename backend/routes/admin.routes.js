@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const adminController = require('../controllers/admin.controller');
 const { protect, authorizeRoles } = require('../middleware/auth.middleware');
-const upload = require('../middleware/upload.middleware'); // ← correct import (your existing multer setup)
+const upload = require('../middleware/upload.middleware');
 
 // Apply global middleware: only authenticated admins
 router.use(protect, authorizeRoles('admin'));
@@ -19,7 +19,7 @@ router.delete('/users/:id', adminController.deleteUser);
 // Technicians Management
 router.get('/technicians', adminController.getAllTechnicians);
 router.get('/technicians/service/:serviceId', adminController.getTechniciansByService);
-router.post('/technicians', upload.single('profile_image'), adminController.createTechnician); // ← UPDATED: added upload
+router.post('/technicians', upload.single('profile_image'), adminController.createTechnician);
 router.put('/technicians/:id/status', adminController.updateTechnicianStatus);
 
 // Bookings/Jobs Management

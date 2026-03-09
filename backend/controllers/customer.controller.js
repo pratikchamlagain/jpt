@@ -1,6 +1,3 @@
-// backend/controllers/customer.controller.js
-// REPLACE YOUR ENTIRE FILE WITH THIS
-
 const { User, Service, Booking, Notification } = require('../models');
 const bcrypt = require('bcryptjs');
 const path = require('path');

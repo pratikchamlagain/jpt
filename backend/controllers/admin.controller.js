@@ -437,186 +437,6 @@ exports.updateTechnicianStatus = async (req, res) => {
   }
 };
 
-// ... (your other existing functions remain unchanged: getAllBookings, getBookingById, updateBookingStatus, getAllServices, createService, updateService, deleteService, getRevenueStats, getMonthlyRevenue, getAllReviews, deleteReview, updateBooking)
-
-// ────────────────────────────────────────────────
-// UPDATED & NEW FUNCTIONS BELOW
-// ────────────────────────────────────────────────
-
-// @desc    Update admin profile (with notification)
-// @route   PUT /api/admin/profile
-exports.updateProfile = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { name, email, phone } = req.body;
-    console.log('📝 Updating profile for user:', userId);
-    console.log('📥 Data received:', { name, email, phone });
-
-    const user = await User.findByPk(userId);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found'
-      });
-    }
-
-    let profile_image = user.profile_image;
-    if (req.file) {
-      profile_image = `/uploads/${req.file.filename}`;
-      console.log('📷 New profile image:', profile_image);
-    }
-
-    await user.update({
-      name: name || user.name,
-      email: email || user.email,
-      phone: phone || user.phone,
-      profile_image
-    });
-
-    // 🔔 Send notification
-    await NotificationService.profileUpdated(userId, name || user.name);
-
-    console.log('✅ Profile updated successfully');
-
-    const userData = user.toJSON();
-    delete userData.password;
-
-    res.json({
-      success: true,
-      message: 'Profile updated successfully',
-      data: userData
-    });
-  } catch (error) {
-    console.error('❌ Update profile error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error updating profile',
-      error: error.message
-    });
-  }
-};
-
-// @desc    Change admin password (with notification)
-// @route   PUT /api/admin/change-password
-exports.changePassword = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const { currentPassword, newPassword } = req.body;
-    console.log('🔐 Changing password for user:', userId);
-
-    if (!currentPassword || !newPassword) {
-      return res.status(400).json({
-        success: false,
-        message: 'Current password and new password are required'
-      });
-    }
-
-    const user = await User.findByPk(userId);
-    if (!user) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found'
-      });
-    }
-
-    const isMatch = await bcrypt.compare(currentPassword, user.password);
-    if (!isMatch) {
-      console.log('❌ Current password incorrect');
-      return res.status(400).json({
-        success: false,
-        message: 'Current password is incorrect'
-      });
-    }
-
-    user.password = newPassword;
-    await user.save();
-
-    // 🔔 Send notification
-    await NotificationService.passwordChanged(userId, user.name);
-
-    console.log('✅ Password changed successfully');
-
-    res.json({
-      success: true,
-      message: 'Password changed successfully'
-    });
-  } catch (error) {
-    console.error('❌ Change password error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error changing password',
-      error: error.message
-    });
-  }
-};
-
-// @desc    Get admin/technician notifications
-// @route   GET /api/admin/notifications
-exports.getNotifications = async (req, res) => {
-  try {
-    const userId = req.user.id;
-    const limit = parseInt(req.query.limit) || 20;
-
-    const notifications = await NotificationService.getUserNotifications(userId, limit);
-
-    res.json({
-      success: true,
-      data: notifications
-    });
-  } catch (error) {
-    console.error('❌ Get notifications error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error fetching notifications',
-      error: error.message
-    });
-  }
-};
-
-// @desc    Mark a single notification as read
-// @route   PUT /api/admin/notifications/:id/read
-exports.markNotificationRead = async (req, res) => {
-  try {
-    const { id } = req.params;
-
-    await NotificationService.markAsRead(id);
-
-    res.json({
-      success: true,
-      message: 'Notification marked as read'
-    });
-  } catch (error) {
-    console.error('❌ Mark notification read error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error marking notification as read',
-      error: error.message
-    });
-  }
-};
-
-// @desc    Mark all notifications as read for current user
-// @route   PUT /api/admin/notifications/read-all
-exports.markAllNotificationsRead = async (req, res) => {
-  try {
-    const userId = req.user.id;
-
-    await NotificationService.markAllAsRead(userId);
-
-    res.json({
-      success: true,
-      message: 'All notifications marked as read'
-    });
-  } catch (error) {
-    console.error('❌ Mark all notifications read error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Error marking all notifications as read',
-      error: error.message
-    });
-  }
-};
-
 // ────────────────────────────────────────────────
 // BOOKINGS/JOBS MANAGEMENT
 // ────────────────────────────────────────────────
@@ -762,7 +582,7 @@ exports.updateBookingStatus = async (req, res) => {
     // Send notifications based on status change
     if (status === 'completed' && oldStatus !== 'completed') {
       await NotificationService.jobCompleted(adminId, booking.id, booking.technician?.name || 'Technician');
-    } else if (status === 'in_progress' && oldStatus !== 'in_progress') {
+    } else if ((status === 'in-progress' || status === 'in_progress') && oldStatus !== 'in-progress') {
       await NotificationService.jobInProgress(adminId, booking.id, booking.technician?.name || 'Technician');
     } else if (status === 'cancelled' && oldStatus !== 'cancelled') {
       await NotificationService.jobCancelled(adminId, booking.id, 'Admin cancelled job');
@@ -783,44 +603,88 @@ exports.updateBookingStatus = async (req, res) => {
   }
 };
 
-// @desc    Update booking
+// @desc    Update booking (assign/reassign technician)
 // @route   PUT /api/admin/bookings/:id
 exports.updateBooking = async (req, res) => {
   try {
     const { technician_id, notes, scheduled_date } = req.body;
-    
-    const booking = await Booking.findByPk(req.params.id);
-    if (!booking) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Booking not found' 
-      });
-    }
-
-    await booking.update({
-      technician_id: technician_id || booking.technician_id,
-      notes: notes || booking.notes,
-      scheduled_date: scheduled_date || booking.scheduled_date
+    const booking = await Booking.findByPk(req.params.id, {
+      include: [
+        { model: Service, as: 'service', attributes: ['id', 'name'] },
+      ],
     });
-
+    if (!booking) {
+      return res.status(404).json({ success: false, message: 'Booking not found' });
+    }
+    const previousTechnicianId = booking.technician_id;
+    const isNewAssignment = technician_id && technician_id !== previousTechnicianId;
+    // Build update payload
+    const updateData = {
+      notes: notes || booking.notes,
+      scheduled_date: scheduled_date || booking.scheduled_date,
+    };
+    if (technician_id) {
+      updateData.technician_id = technician_id;
+      // Auto-advance status to accepted when a technician is assigned
+      if (booking.status === 'pending') {
+        updateData.status = 'accepted';
+      }
+    }
+    await booking.update(updateData);
+    // Send notifications only when technician changes
+    if (isNewAssignment) {
+      const serviceName = booking.service?.name || 'service';
+      // Notify the customer
+      await Notification.create({
+        user_id: booking.customer_id,
+        type: 'technician_assigned',
+        title: 'Technician Assigned ✓',
+        message: `A technician has been assigned to your ${serviceName} booking. They will contact you before arrival.`,
+        icon: 'user-check',
+        color: 'blue',
+        is_read: false,
+      });
+      // Notify the newly assigned technician
+      await Notification.create({
+        user_id: technician_id,
+        type: 'job_accepted',
+        title: 'New Job Assigned',
+        message: `You have been assigned a new ${serviceName} job. Please review the booking details and contact the customer.`,
+        icon: 'briefcase',
+        color: 'green',
+        is_read: false,
+      });
+      // If reassignment — also notify the previous technician their job was taken
+      if (previousTechnicianId) {
+        await Notification.create({
+          user_id: previousTechnicianId,
+          type: 'job_reassigned',
+          title: 'Job Reassigned',
+          message: `The ${serviceName} job has been reassigned to another technician by the admin.`,
+          icon: 'alert-circle',
+          color: 'orange',
+          is_read: false,
+        });
+      }
+    }
     res.json({
       success: true,
-      message: 'Booking updated successfully',
-      data: booking
+      message: technician_id
+        ? previousTechnicianId
+          ? 'Technician reassigned successfully'
+          : 'Technician assigned successfully'
+        : 'Booking updated successfully',
+      data: booking,
     });
   } catch (error) {
     console.error('Update booking error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Error updating booking',
-      error: error.message 
+      error: error.message,
     });
   }
 };
-
-// ────────────────────────────────────────────────
-// SERVICES MANAGEMENT
-// ────────────────────────────────────────────────
 
 // @desc    Get all services
 // @route   GET /api/admin/services
@@ -1081,5 +945,158 @@ exports.deleteReview = async (req, res) => {
       message: 'Error deleting review',
       error: error.message 
     });
+  }
+};
+
+// @desc    Update admin profile
+// @route   PUT /api/admin/profile
+exports.updateProfile = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const { name, email, phone } = req.body;
+
+    const admin = await User.findByPk(adminId);
+    if (!admin) {
+      return res.status(404).json({ success: false, message: 'Admin not found' });
+    }
+
+    const updates = {};
+    if (typeof name === 'string' && name.trim()) updates.name = name.trim();
+    if (typeof email === 'string' && email.trim()) updates.email = email.trim();
+    if (typeof phone === 'string') updates.phone = phone.trim();
+    if (req.file) updates.profile_image = `/uploads/${req.file.filename}`;
+
+    await admin.update(updates);
+
+    await Notification.create({
+      user_id: adminId,
+      type: 'profile_updated',
+      title: 'Profile Updated',
+      message: 'Your profile has been updated successfully.',
+      icon: 'user',
+      color: 'green',
+      is_read: false,
+    });
+
+    const updatedAdmin = await User.findByPk(adminId, {
+      attributes: { exclude: ['password'] },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Profile updated successfully',
+      data: updatedAdmin,
+    });
+  } catch (error) {
+    console.error('Update admin profile error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating profile', error: error.message });
+  }
+};
+
+// @desc    Change admin password
+// @route   PUT /api/admin/change-password
+exports.changePassword = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const { currentPassword, newPassword } = req.body;
+
+    if (!currentPassword || !newPassword) {
+      return res.status(400).json({
+        success: false,
+        message: 'Current password and new password are required',
+      });
+    }
+
+    if (String(newPassword).length < 6) {
+      return res.status(400).json({
+        success: false,
+        message: 'New password must be at least 6 characters',
+      });
+    }
+
+    const admin = await User.findByPk(adminId);
+    if (!admin) {
+      return res.status(404).json({ success: false, message: 'Admin not found' });
+    }
+
+    const isMatch = await admin.comparePassword(currentPassword);
+    if (!isMatch) {
+      return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+    }
+
+    const hashedPassword = await bcrypt.hash(newPassword, 10);
+    await admin.update({ password: hashedPassword });
+
+    await Notification.create({
+      user_id: adminId,
+      type: 'password_changed',
+      title: 'Password Changed',
+      message: 'Your password has been changed successfully.',
+      icon: 'lock',
+      color: 'orange',
+      is_read: false,
+    });
+
+    return res.json({ success: true, message: 'Password changed successfully' });
+  } catch (error) {
+    console.error('Change admin password error:', error);
+    return res.status(500).json({ success: false, message: 'Error changing password', error: error.message });
+  }
+};
+
+// @desc    Get admin notifications
+// @route   GET /api/admin/notifications
+exports.getNotifications = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const limit = Number.parseInt(req.query.limit, 10) || 20;
+
+    const notifications = await Notification.findAll({
+      where: { user_id: adminId },
+      order: [['created_at', 'DESC']],
+      limit,
+    });
+
+    return res.json({ success: true, data: notifications });
+  } catch (error) {
+    console.error('Get admin notifications error:', error);
+    return res.status(500).json({ success: false, message: 'Error fetching notifications', error: error.message });
+  }
+};
+
+// @desc    Mark admin notification as read
+// @route   PUT /api/admin/notifications/:id/read
+exports.markNotificationRead = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    const { id } = req.params;
+
+    const notification = await Notification.findOne({ where: { id, user_id: adminId } });
+    if (!notification) {
+      return res.status(404).json({ success: false, message: 'Notification not found' });
+    }
+
+    await notification.update({ is_read: true });
+    return res.json({ success: true, message: 'Notification marked as read' });
+  } catch (error) {
+    console.error('Mark admin notification read error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating notification', error: error.message });
+  }
+};
+
+// @desc    Mark all admin notifications as read
+// @route   PUT /api/admin/notifications/read-all
+exports.markAllNotificationsRead = async (req, res) => {
+  try {
+    const adminId = req.user.id;
+    await Notification.update(
+      { is_read: true },
+      { where: { user_id: adminId, is_read: false } }
+    );
+
+    return res.json({ success: true, message: 'All notifications marked as read' });
+  } catch (error) {
+    console.error('Mark all admin notifications read error:', error);
+    return res.status(500).json({ success: false, message: 'Error updating notifications', error: error.message });
   }
 };

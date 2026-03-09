@@ -1,6 +1,3 @@
-// frontend/src/components/customer/Navbar.jsx
-// REPLACE ENTIRE FILE
-
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings } from 'lucide-react';
