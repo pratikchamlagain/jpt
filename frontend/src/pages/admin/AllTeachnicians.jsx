@@ -103,7 +103,7 @@ const AllTechnicians = () => {
 
         {/* Search Bar */}
         <div className="relative w-80">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-500" size={18} />
           <input
             type="text"
             placeholder="Search technicians..."
@@ -145,14 +145,7 @@ const AllTechnicians = () => {
       {/* Technicians Grid */}
       {filteredTechnicians.length === 0 ? (
         <div className="admin-card p-12 text-center">
-          <p className="text-gray-600 text-lg">
-            {searchQuery 
-              ? `No technicians found matching "${searchQuery}"` 
-              : technicians.length === 0 
-              ? 'No technicians found. Create one using "Hire New Technician"' 
-              : `No ${activeFilter} technicians found`
-            }
-          </p>
+          <p className="text-gray-800 text-lg">No technicians found</p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -180,7 +173,7 @@ const AllTechnicians = () => {
                           </span>
                         ))
                       ) : (
-                        <span className="text-gray-500 text-sm italic">No service assigned</span>
+                        <span className="text-gray-700 text-sm italic">No service assigned</span>
                       )}
                     </div>
 
@@ -213,18 +206,18 @@ const AllTechnicians = () => {
                 {/* Stats Grid */}
                 <div className="grid grid-cols-2 gap-3 mb-4">
                   <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                    <p className="text-gray-500 text-xs mb-1">Total Jobs</p>
+                    <p className="text-gray-700 text-sm font-semibold mb-1">Total Jobs</p>
                     <p className="text-gray-800 text-xl font-bold">{tech.total_jobs || 0}</p>
                   </div>
                   <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
-                    <p className="text-gray-500 text-xs mb-1">Completed</p>
+                    <p className="text-gray-700 text-sm font-semibold mb-1">Completed</p>
                     <p className="text-gray-800 text-xl font-bold">{tech.completed_jobs || 0}</p>
                   </div>
                 </div>
 
                 {/* Contact & Earnings */}
                 <div className="space-y-2 mb-4">
-                  <p className="text-gray-700 text-sm">Phone: {tech.phone || 'N/A'}</p>
+                  <p className="text-gray-700 text-sm"><strong>Phone:</strong> {tech.phone || 'N/A'}</p>
                   <p className="text-blue-700 text-lg font-bold">
                     NPR {earnings.toLocaleString()}
                   </p>

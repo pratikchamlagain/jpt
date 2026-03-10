@@ -116,14 +116,14 @@ const Overview = () => {
                 <div className="w-full bg-gradient-to-t from-blue-600 to-cyan-400 rounded-t-lg transition-all hover:from-blue-500 hover:to-cyan-300" 
                      style={{ height: `${height}%` }}>
                 </div>
-                <span className="text-gray-600 text-xs">{month}</span>
+                <span className="text-gray-800 text-sm font-medium">{month}</span>
               </div>
             );
           })}
         </div>
         
         <div className="mt-4 text-center">
-          <p className="text-gray-600 text-sm">Monthly Revenue Trend (Last 7 Months)</p>
+          <p className="text-gray-800 text-sm font-medium">Monthly Revenue Trend (Last 7 Months)</p>
         </div>
       </div>
 
@@ -143,8 +143,8 @@ const Overview = () => {
 
         {recentJobs.length === 0 ? (
           <div className="text-center py-12">
-            <p className="text-gray-600 text-lg mb-4">No jobs found</p>
-            <p className="text-gray-500 text-sm">Jobs will appear here once customers book services</p>
+            <p className="text-gray-800 text-lg mb-4">No jobs found</p>
+            <p className="text-gray-700 text-sm">Jobs will appear here once customers book services</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
@@ -176,7 +176,7 @@ const Overview = () => {
                       </span>
                     </td>
                     <td className="py-4 px-4">
-                      <p className="text-gray-600 text-sm">{formatDate(job.createdAt)}</p>
+                      <p className="text-gray-800 text-sm font-medium">{formatDate(job.createdAt)}</p>
                     </td>
                   </tr>
                 ))}

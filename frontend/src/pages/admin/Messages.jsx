@@ -152,7 +152,7 @@ const Messages = () => {
             {currentData.length === 0 ? (
               <div className="p-8 text-center">
                 <MessageCircle size={48} className="mx-auto text-gray-300 mb-3" />
-                <p className="text-gray-500 text-sm">No messages yet</p>
+                <p className="text-gray-700 text-sm font-medium">No messages yet</p>
               </div>
             ) : (
               <div className="divide-y divide-gray-100">
@@ -169,7 +169,7 @@ const Messages = () => {
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <p className="text-gray-800 font-medium text-sm">Job #{item.jobId}</p>
-                            <p className="text-gray-600 text-xs">{item.service}</p>
+                            <p className="text-gray-800 text-sm">{item.service}</p>
                           </div>
                           {item.unread > 0 && (
                             <span className="bg-amber-500 text-slate-900 text-xs px-2 py-0.5 rounded-full font-semibold">
@@ -178,15 +178,15 @@ const Messages = () => {
                           )}
                         </div>
                         <p className="text-gray-800 text-sm mb-1">{item.customer} ↔ {item.technician}</p>
-                        <p className="text-gray-500 text-xs truncate">{item.lastMessage}</p>
-                        <p className="text-gray-400 text-xs mt-2">{item.time}</p>
+                        <p className="text-gray-700 text-sm truncate">{item.lastMessage}</p>
+                        <p className="text-gray-600 text-sm mt-2">{item.time}</p>
                       </>
                     ) : (
                       <>
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex-1">
                             <p className="text-gray-800 font-medium text-sm">{item.technician}</p>
-                            <p className="text-gray-600 text-xs mt-1">{item.subject}</p>
+                            <p className="text-gray-800 text-sm mt-1">{item.subject}</p>
                           </div>
                           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                             item.status === 'open' 
@@ -196,7 +196,7 @@ const Messages = () => {
                             {item.status === 'open' ? 'Open' : 'Closed'}
                           </span>
                         </div>
-                        <p className="text-gray-400 text-xs mt-2">{item.time}</p>
+                        <p className="text-gray-600 text-sm mt-2">{item.time}</p>
                       </>
                     )}
                   </div>
@@ -212,11 +212,11 @@ const Messages = () => {
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
                 <MessageCircle size={64} className="mx-auto text-gray-300 mb-4" />
-                <p className="text-gray-600 text-lg">Select a conversation</p>
-                <p className="text-gray-500 text-sm mt-2">
+                <p className="text-gray-800 text-lg font-medium">Select a conversation</p>
+                <p className="text-gray-700 text-sm mt-2">
                   {activeTab === 'job_chats' 
-                    ? 'View customer-technician chats' 
-                    : 'Respond to technician support requests'}
+                    ? 'Select a job to view customer-technician messages.' 
+                    : 'Select a request to reply to the technician.'}
                 </p>
               </div>
             </div>
@@ -228,12 +228,12 @@ const Messages = () => {
                   {activeTab === 'job_chats' ? (
                     <>
                       <p className="text-gray-800 font-semibold">Job #{selectedData.jobId} - {selectedData.service}</p>
-                      <p className="text-gray-600 text-sm">{selectedData.customer} ↔ {selectedData.technician}</p>
+                      <p className="text-gray-800 text-sm">{selectedData.customer} ↔ {selectedData.technician}</p>
                     </>
                   ) : (
                     <>
                       <p className="text-gray-800 font-semibold">{selectedData.technician}</p>
-                      <p className="text-gray-600 text-sm">{selectedData.subject}</p>
+                      <p className="text-gray-800 text-sm">{selectedData.subject}</p>
                     </>
                   )}
                 </div>
@@ -241,7 +241,7 @@ const Messages = () => {
                 {activeTab === 'job_chats' ? (
                   <span className="flex items-center gap-2 text-blue-700 text-sm">
                     <Eye size={16} />
-                    View Only
+                    Read-only
                   </span>
                 ) : selectedData.status === 'open' && (
                   <button
@@ -249,7 +249,7 @@ const Messages = () => {
                     className="flex items-center gap-2 px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors text-sm"
                   >
                     <CheckCircle size={16} />
-                    Close Ticket
+                    Mark as Resolved
                   </button>
                 )}
               </div>
@@ -268,11 +268,11 @@ const Messages = () => {
                         ? 'bg-gray-100 text-gray-800 border-gray-200'
                         : 'bg-blue-100 text-gray-800 border-blue-200'
                     } rounded-lg p-3`}>
-                      <p className={`text-xs mb-1 ${msg.sender === 'admin' ? 'text-blue-100' : 'text-gray-500'}`}>
+                      <p className={`text-xs mb-1 ${msg.sender === 'admin' ? 'text-blue-100' : 'text-gray-700'}`}>
                         {msg.sender === 'admin' ? 'You (Admin)' : msg.sender === 'technician' ? 'Technician' : 'Customer'}
                       </p>
                       <p className="text-sm">{msg.text}</p>
-                      <p className={`text-xs mt-2 ${msg.sender === 'admin' ? 'text-blue-100' : 'text-gray-400'}`}>{msg.time}</p>
+                      <p className={`text-xs mt-2 ${msg.sender === 'admin' ? 'text-blue-100' : 'text-gray-600'}`}>{msg.time}</p>
                     </div>
                   </div>
                 ))}

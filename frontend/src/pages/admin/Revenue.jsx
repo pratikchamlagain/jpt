@@ -109,7 +109,7 @@ const Revenue = () => {
             रू
           </div>
           <div>
-            <p className="text-gray-600 text-sm">Platform Revenue (5% Commission)</p>
+            <p className="text-gray-800 text-sm font-medium">Platform Revenue (5% Commission)</p>
             <h2 className="text-4xl font-bold text-gray-900">
               {formatCurrency(revenueData.totalRevenue)}
             </h2>
@@ -134,8 +134,8 @@ const Revenue = () => {
         {!hasRevenue ? (
           <div className="text-center py-12">
             <TrendingUp size={64} className="mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-600 text-lg mb-2">No revenue data yet</p>
-            <p className="text-gray-500 text-sm">
+            <p className="text-gray-800 text-lg mb-2">No revenue data yet</p>
+            <p className="text-gray-700 text-sm">
               Revenue will be tracked month by month as jobs are completed
             </p>
           </div>
@@ -152,7 +152,7 @@ const Revenue = () => {
                   </div>
                   <div>
                     <p className="text-gray-800 font-semibold">{item.month}</p>
-                    <p className="text-gray-600 text-sm">5% platform commission</p>
+                    <p className="text-gray-800 text-sm font-medium">5% platform commission</p>
                   </div>
                 </div>
                 <div className="text-right">
@@ -176,8 +176,8 @@ const Revenue = () => {
         {!hasPayouts ? (
           <div className="text-center py-12">
             <Users size={64} className="mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-600 text-lg mb-2">No payouts yet</p>
-            <p className="text-gray-500 text-sm">
+            <p className="text-gray-800 text-lg mb-2">No payouts yet</p>
+            <p className="text-gray-700 text-sm">
               Technician earnings will appear here once jobs are completed
             </p>
           </div>
@@ -195,14 +195,14 @@ const Revenue = () => {
                     </div>
                     <div>
                       <p className="text-gray-800 font-semibold">{tech.name}</p>
-                      <p className="text-gray-600 text-sm">{tech.totalJobs} completed jobs</p>
+                      <p className="text-gray-800 text-sm font-medium">{tech.totalJobs} completed jobs</p>
                     </div>
                   </div>
                   <div className="text-right">
                     <p className="text-2xl font-bold text-green-700">
                       {formatCurrency(tech.totalEarnings)}
                     </p>
-                    <p className="text-gray-600 text-xs">To be transferred</p>
+                    <p className="text-gray-700 text-sm">To be transferred</p>
                   </div>
                 </div>
                 <div className="flex justify-between text-sm">

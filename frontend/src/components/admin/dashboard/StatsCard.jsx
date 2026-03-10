@@ -10,7 +10,7 @@ const StatsCard = ({ title, value, icon: Icon, color = 'blue' }) => { // eslint-
     <div className="admin-card p-6">
       <div className="flex items-center justify-between">
         <div>
-          <p className="text-gray-600 text-sm mb-2">{title}</p>
+          <p className="text-gray-800 text-sm font-medium mb-2">{title}</p>
           <h3 className="text-3xl font-bold text-gray-900">{value}</h3>
         </div>
         <div className={`w-16 h-16 rounded-xl bg-gradient-to-br ${colorClasses[color] || colorClasses.blue} flex items-center justify-center`}>

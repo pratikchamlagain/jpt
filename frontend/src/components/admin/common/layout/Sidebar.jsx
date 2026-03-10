@@ -58,7 +58,7 @@ const Sidebar = () => {
           </div>
           <div>
             <h1 className="text-gray-800 font-bold text-xl">Fixly</h1>
-            <p className="text-gray-500 text-xs">Admin Dashboard</p>
+            <p className="text-gray-700 text-sm font-medium">Admin Dashboard</p>
           </div>
         </div>
       </div>
@@ -88,7 +88,7 @@ const Sidebar = () => {
 
       {/* Footer */}
       <div className="p-4 border-t border-gray-200">
-        <div className="text-gray-500 text-xs text-center">
+        <div className="text-gray-700 text-sm text-center">
           <p>© 2026 Fixly</p>
           <p>Admin Panel v1.0</p>
         </div>

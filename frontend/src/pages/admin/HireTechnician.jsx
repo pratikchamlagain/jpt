@@ -197,8 +197,8 @@ const HireTechnician = () => {
                   Remove Photo
                 </button>
               )}
-              <p className="text-gray-500 text-xs mt-2">
-                JPG, PNG or GIF (Max 5MB). Optional - technician can add later.
+              <p className="text-gray-700 text-sm font-medium mt-2">
+                Upload JPG, PNG, or GIF (max 5MB).
               </p>
             </div>
           </div>
@@ -236,6 +236,7 @@ const HireTechnician = () => {
                 className="admin-input"
                 required
               />
+              <p className="text-gray-700 text-sm mt-1">Example: 9876543210</p>
             </div>
 
             <div>
@@ -315,8 +316,8 @@ const HireTechnician = () => {
               />
             </div>
           </div>
-          <p className="text-gray-500 text-xs mt-2">
-            Bank details needed for monthly salary transfers (95% of earnings after 5% platform fee)
+          <p className="text-gray-700 text-sm mt-2">
+            Bank details are used for monthly payout transfers.
           </p>
         </div>
 
@@ -351,7 +352,7 @@ const HireTechnician = () => {
           <p className="text-gray-800 text-sm">
             Password will be generated upon submission: <strong>Technician@123</strong>
           </p>
-          <p className="text-gray-600 text-xs mt-1">
+          <p className="text-gray-700 text-sm mt-1">
             Technician can change this password after first login
           </p>
         </div>

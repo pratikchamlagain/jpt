@@ -184,11 +184,11 @@ const NotificationsDropdown = () => {
             <div className="p-4 border-b border-gray-200 flex items-center justify-between">
               <div>
                 <h3 className="text-gray-800 font-bold text-lg">Notifications</h3>
-                <p className="text-gray-500 text-xs">{unreadCount} unread</p>
+                <p className="text-gray-700 text-sm font-medium">{unreadCount} unread</p>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="text-gray-500 hover:text-gray-700 transition-colors"
+                className="text-gray-700 hover:text-gray-900 transition-colors"
               >
                 <X size={20} />
               </button>
@@ -203,10 +203,10 @@ const NotificationsDropdown = () => {
                 >
                   Mark all as read
                 </button>
-                <span className="text-gray-400">•</span>
+                <span className="text-gray-600">•</span>
                 <button
                   onClick={clearAll}
-                  className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+                  className="text-sm text-gray-700 hover:text-gray-900 font-medium"
                 >
                   Clear all
                 </button>
@@ -218,15 +218,15 @@ const NotificationsDropdown = () => {
               {loading && (
                 <div className="p-8 text-center">
                   <Bell size={48} className="mx-auto text-gray-300 mb-3 animate-pulse" />
-                  <p className="text-gray-500 text-sm">Loading...</p>
+                  <p className="text-gray-700 text-sm font-medium">Loading...</p>
                 </div>
               )}
               
               {!loading && notifications.length === 0 ? (
                 <div className="p-8 text-center">
                   <Bell size={48} className="mx-auto text-gray-300 mb-3" />
-                  <p className="text-gray-500 text-sm">No notifications</p>
-                  <p className="text-gray-400 text-xs mt-1">You're all caught up!</p>
+                  <p className="text-gray-700 text-sm font-medium">No notifications</p>
+                  <p className="text-gray-600 text-sm mt-1">You're all caught up!</p>
                 </div>
               ) : (
                 <div className="divide-y divide-gray-100">
@@ -256,7 +256,7 @@ const NotificationsDropdown = () => {
                               )}
                             </div>
                             <p className="text-gray-700 text-sm mt-1">{notif.message}</p>
-                            <p className="text-gray-500 text-xs mt-2">{formatTime(notif.created_at)}</p>
+                            <p className="text-gray-700 text-sm mt-2">{formatTime(notif.created_at)}</p>
                           </div>
                         </div>
                       </div>

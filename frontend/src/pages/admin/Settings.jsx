@@ -162,7 +162,7 @@ const Settings = () => {
           </div>
           <div>
             <h2 className="admin-section-title">Profile</h2>
-            <p className="text-sm text-gray-600">Update your name, contact details, and profile image.</p>
+            <p className="text-sm text-gray-800">Update your name, contact details, and profile image.</p>
           </div>
         </div>
 
@@ -182,7 +182,7 @@ const Settings = () => {
                 Upload picture
                 <input type="file" accept="image/*" onChange={handleImageChange} className="hidden" />
               </label>
-              <p className="mt-2 text-xs text-gray-500">PNG, JPG, GIF up to 5MB.</p>
+              <p className="mt-2 text-sm text-gray-700">PNG, JPG, GIF up to 5MB.</p>
             </div>
           </div>
 
@@ -198,7 +198,7 @@ const Settings = () => {
                 value={profileData.name}
                 onChange={handleProfileChange}
                 required
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
@@ -213,7 +213,7 @@ const Settings = () => {
                 value={profileData.email}
                 onChange={handleProfileChange}
                 required
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
@@ -227,7 +227,7 @@ const Settings = () => {
                 name="phone"
                 value={profileData.phone}
                 onChange={handleProfileChange}
-                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
               />
             </div>
           </div>
@@ -249,7 +249,7 @@ const Settings = () => {
           </div>
           <div>
             <h2 className="admin-section-title">Change Password</h2>
-            <p className="text-sm text-gray-600">Use a strong password with at least 6 characters.</p>
+            <p className="text-sm text-gray-800">Use a strong password with at least 6 characters.</p>
           </div>
         </div>
 
@@ -265,7 +265,7 @@ const Settings = () => {
               value={passwordData.currentPassword}
               onChange={handlePasswordChange}
               required
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
@@ -281,7 +281,7 @@ const Settings = () => {
               onChange={handlePasswordChange}
               minLength={6}
               required
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
@@ -297,7 +297,7 @@ const Settings = () => {
               onChange={handlePasswordChange}
               minLength={6}
               required
-              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-gray-800 placeholder:text-gray-500 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
