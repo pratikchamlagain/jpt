@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { adminAPI } from '../../services/api';
 import { MessageCircle, MapPin, Phone, UserCheck, UserPlus } from 'lucide-react';
 import ReassignTechnicianModal from '../../components/admin/common/ReassignTechnicianModal';
@@ -44,30 +44,30 @@ const AllJobs = () => {
 
   const getStatusColor = (status) => {
     const map = {
-      completed: 'bg-green-500/20 text-green-400',
-      'in-progress': 'bg-blue-500/20 text-blue-400',
-      accepted: 'bg-purple-500/20 text-purple-400',
-      cancelled: 'bg-red-500/20 text-red-400',
-      pending: 'bg-yellow-500/20 text-yellow-400',
+      completed: 'bg-green-100 text-green-700',
+      'in-progress': 'bg-blue-100 text-blue-700',
+      accepted: 'bg-blue-100 text-blue-700',
+      cancelled: 'bg-red-100 text-red-700',
+      pending: 'bg-yellow-100 text-yellow-700',
     };
-    return map[status] || 'bg-gray-500/20 text-gray-400';
+    return map[status] || 'bg-gray-100 text-gray-700';
   };
 
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="text-white text-xl">Loading jobs...</div>
+        <div className="text-gray-700 text-xl">Loading jobs...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page">
       {/* Header */}
       <div className="flex items-center justify-between flex-wrap gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">All Jobs</h1>
-          <p className="text-white/70">Manage and track all service bookings</p>
+          <h1 className="admin-page-title mb-2">All Jobs</h1>
+          <p className="admin-page-subtitle">Manage and track all service bookings</p>
         </div>
         <div className="flex gap-2 flex-wrap">
           {['all', 'pending', 'accepted', 'in-progress', 'completed'].map((status) => (
@@ -76,8 +76,8 @@ const AllJobs = () => {
               onClick={() => setFilter(status)}
               className={`px-4 py-2 rounded-lg text-sm font-medium transition-all ${
                 filter === status
-                  ? 'bg-orange-500 text-white'
-                  : 'bg-white/10 text-white/70 hover:bg-white/20'
+                  ? 'bg-blue-600 text-white'
+                  : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-100'
               }`}
             >
               {status.charAt(0).toUpperCase() + status.slice(1)}
@@ -87,14 +87,14 @@ const AllJobs = () => {
       </div>
 
       {error && (
-        <div className="glass-card border border-red-400/30 p-4">
-          <p className="text-red-300 text-sm">{error}</p>
+        <div className="admin-card border border-red-200 p-4">
+          <p className="text-red-700 text-sm">{error}</p>
         </div>
       )}
 
       {jobs.length === 0 ? (
-        <div className="glass-card p-12 text-center">
-          <p className="text-white/50 text-lg">No jobs found</p>
+        <div className="admin-card p-12 text-center">
+          <p className="text-gray-600 text-lg">No jobs found</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -103,30 +103,30 @@ const AllJobs = () => {
             const isClosedStatus = ['completed', 'cancelled'].includes(job.status);
 
             return (
-              <div key={job.id} className="glass-card p-6 hover:bg-white/15 transition-all">
+              <div key={job.id} className="admin-card-pad hover:shadow-lg">
                 <div className="flex items-start justify-between mb-4 gap-4">
                   {/* Job Info */}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-2 flex-wrap">
-                      <h3 className="text-xl font-semibold text-white">
+                      <h3 className="text-xl font-semibold text-gray-800">
                         {job.service?.icon} {job.service?.name || 'Service'}
                       </h3>
-                      <span className="text-white/40 text-sm">#{job.id}</span>
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(job.status)}`}>
+                      <span className="text-gray-500 text-sm">#{job.id}</span>
+                      <span className={`admin-chip ${getStatusColor(job.status)}`}>
                         {job.status}
                       </span>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-white/70">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-gray-700">
                       <div>
                         <p className="mb-1">
-                          <strong className="text-white">Customer:</strong> {job.customer?.name || '—'}
+                          <strong className="text-gray-800">Customer:</strong> {job.customer?.name || '—'}
                         </p>
                         <p className="mb-1">
-                          <strong className="text-white">Technician:</strong>{' '}
+                          <strong className="text-gray-800">Technician:</strong>{' '}
                           {hasTechnician
-                            ? <span className="text-green-400">{job.technician.name}</span>
-                            : <span className="text-yellow-400/80">Not assigned</span>
+                            ? <span className="text-green-700">{job.technician.name}</span>
+                            : <span className="text-amber-700">Not assigned</span>
                           }
                         </p>
                       </div>
@@ -143,8 +143,8 @@ const AllJobs = () => {
                     </div>
 
                     {job.description && (
-                      <p className="text-white/50 text-xs mt-1 truncate">
-                        📝 {job.description}
+                      <p className="text-gray-500 text-xs mt-1 truncate">
+                        Note: {job.description}
                       </p>
                     )}
                   </div>
@@ -160,8 +160,8 @@ const AllJobs = () => {
                         }}
                         className={`flex items-center gap-2 text-sm px-4 py-2 rounded-lg transition font-medium ${
                           hasTechnician
-                            ? 'bg-orange-500/20 hover:bg-orange-500/30 text-orange-300 border border-orange-500/30'
-                            : 'bg-blue-500/20 hover:bg-blue-500/30 text-blue-300 border border-blue-500/30'
+                            ? 'bg-amber-500 hover:bg-amber-600 text-white border border-amber-500'
+                            : 'bg-blue-600 hover:bg-blue-700 text-white border border-blue-600'
                         }`}
                       >
                         {hasTechnician
@@ -181,28 +181,28 @@ const AllJobs = () => {
                 {/* Progress Bar */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
-                    <span className="text-white/70">Progress</span>
-                    <span className="text-white font-medium">{getStatusProgress(job.status)}%</span>
+                    <span className="text-gray-700">Progress</span>
+                    <span className="text-gray-800 font-medium">{getStatusProgress(job.status)}%</span>
                   </div>
-                  <div className="relative h-2 bg-white/10 rounded-full overflow-hidden">
+                  <div className="relative h-2 bg-gray-200 rounded-full overflow-hidden">
                     <div
                       className={`absolute top-0 left-0 h-full transition-all duration-500 ${
                         job.status === 'completed'
                           ? 'bg-gradient-to-r from-green-500 to-green-400'
                           : job.status === 'cancelled'
                           ? 'bg-gradient-to-r from-red-500 to-red-400'
-                          : 'bg-gradient-to-r from-orange-500 to-orange-400'
+                          : 'bg-gradient-to-r from-blue-500 to-cyan-400'
                       }`}
                       style={{ width: `${getStatusProgress(job.status)}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-xs text-white/40">
+                  <div className="flex items-center justify-between text-xs text-gray-500">
                     {['pending', 'accepted', 'in-progress', 'completed'].map((s) => (
                       <span
                         key={s}
                         className={
                           job.status === s
-                            ? s === 'completed' ? 'text-green-400 font-semibold' : 'text-orange-400 font-semibold'
+                            ? s === 'completed' ? 'text-green-700 font-semibold' : 'text-blue-700 font-semibold'
                             : ''
                         }
                       >

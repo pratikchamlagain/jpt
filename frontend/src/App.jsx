@@ -144,25 +144,6 @@ const PublicLayout = ({ onServiceClick }) => (
   </div>
 );
 
-// Clean marketing layout for Landing — minimal nav, no footer
-const LandingLayout = () => (
-  <div className="min-h-screen flex flex-col">
-    <nav className="bg-white border-b border-gray-100 px-6 py-4 flex items-center justify-between sticky top-0 z-50 shadow-sm">
-      <div className="flex items-center gap-2">
-        <span className="text-2xl">🔧</span>
-        <span className="text-xl font-extrabold text-blue-700">Fixly</span>
-      </div>
-      <div className="flex items-center gap-3">
-        <a href="/login" className="text-gray-600 hover:text-blue-600 font-medium text-sm transition">Login</a>
-        <a href="/register" className="bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm px-5 py-2 rounded-lg transition">
-          Get Started
-        </a>
-      </div>
-    </nav>
-    <main className="flex-1"><Outlet /></main>
-  </div>
-);
-
 function App() {
   const auth = useAuth();
   const [isBookingModalOpen, setIsBookingModalOpen] = useState(false);
@@ -178,10 +159,7 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Landing — clean marketing page */}
-        <Route element={<LandingLayout />}>
-          <Route path="/" element={<RootRoute auth={auth} />} />
-        </Route>
+        <Route path="/" element={<RootRoute auth={auth} />} />
 
         {/* Customer pages — with Navbar + Footer */}
         <Route element={<PublicLayout onServiceClick={handleServiceClick} />}>

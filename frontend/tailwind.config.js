@@ -26,7 +26,7 @@ export default {
         }
       },
       backgroundImage: {
-        'gradient-fixly': 'linear-gradient(135deg, #1a0b2e 0%, #7c3aed 50%, #ec4899 100%)',
+        'gradient-fixly': 'linear-gradient(135deg, #0b1f4d 0%, #2563eb 50%, #38bdf8 100%)',
       }
     },
   },

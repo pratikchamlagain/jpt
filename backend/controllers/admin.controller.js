@@ -297,11 +297,44 @@ exports.createTechnician = async (req, res) => {
       account_holder_name 
     } = req.body;
 
-    const services = JSON.parse(req.body.services || '[]');
+    let services = [];
+    if (Array.isArray(req.body.services)) {
+      services = req.body.services;
+    } else if (typeof req.body.services === 'string' && req.body.services.trim()) {
+      try {
+        services = JSON.parse(req.body.services);
+      } catch (parseError) {
+        return res.status(400).json({
+          success: false,
+          message: 'Invalid services format'
+        });
+      }
+    }
+
+    const normalizedServices = Array.isArray(services)
+      ? services
+          .map((id) => Number(id))
+          .filter((id) => Number.isInteger(id) && id > 0)
+      : [];
+
+    if (!name || !email || !phone) {
+      return res.status(400).json({
+        success: false,
+        message: 'Name, email and phone are required'
+      });
+    }
+
+    if (normalizedServices.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: 'At least one service is required'
+      });
+    }
+
     const adminId = req.user.id; // Admin who is creating
 
     console.log('📥 Received technician data:', { 
-      name, email, phone, services, bank_name, account_number 
+      name, email, phone, services: normalizedServices, bank_name, account_number 
     });
 
     const existingUser = await User.findOne({ where: { email } });
@@ -361,9 +394,9 @@ exports.createTechnician = async (req, res) => {
 
     console.log('✅ Technician created → ID:', technician.id);
 
-    if (services && Array.isArray(services) && services.length > 0) {
-      console.log('🔗 Assigning services:', services);
-      await technician.setServices(services);
+    if (normalizedServices.length > 0) {
+      console.log('🔗 Assigning services:', normalizedServices);
+      await technician.setServices(normalizedServices);
       console.log('✅ Services assigned');
     }
 

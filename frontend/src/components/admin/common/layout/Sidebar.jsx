@@ -49,16 +49,16 @@ const Sidebar = () => {
   ];
 
   return (
-    <div className="w-64 bg-white/5 backdrop-blur-lg border-r border-white/10 h-screen sticky top-0 flex flex-col">
+    <div className="w-64 bg-white border-r border-gray-200 h-screen sticky top-0 flex flex-col">
       {/* Logo */}
-      <div className="p-6 border-b border-white/10">
+      <div className="p-6 border-b border-gray-200">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
             <span className="text-white text-2xl">🔧</span>
           </div>
           <div>
-            <h1 className="text-white font-bold text-xl">Fixly</h1>
-            <p className="text-white/50 text-xs">Admin Dashboard</p>
+            <h1 className="text-gray-800 font-bold text-xl">Fixly</h1>
+            <p className="text-gray-500 text-xs">Admin Dashboard</p>
           </div>
         </div>
       </div>
@@ -72,10 +72,10 @@ const Sidebar = () => {
               key={item.name}
               to={item.path}
               className={({ isActive }) =>
-                `flex items-center gap-3 px-4 py-3 rounded-lg transition-all ${
+                `flex items-center gap-3 px-4 py-3 rounded-lg transition-all border-l-4 ${
                   isActive
-                    ? 'bg-gradient-to-r from-orange-500 to-pink-500 text-white shadow-lg'
-                    : 'text-white/70 hover:bg-white/10 hover:text-white'
+                    ? 'bg-blue-50 text-blue-700 border-blue-600'
+                    : 'text-gray-700 border-transparent hover:bg-blue-100 hover:text-gray-900'
                 }`
               }
             >
@@ -87,8 +87,8 @@ const Sidebar = () => {
       </nav>
 
       {/* Footer */}
-      <div className="p-4 border-t border-white/10">
-        <div className="text-white/50 text-xs text-center">
+      <div className="p-4 border-t border-gray-200">
+        <div className="text-gray-500 text-xs text-center">
           <p>© 2026 Fixly</p>
           <p>Admin Panel v1.0</p>
         </div>

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+﻿import { useState } from 'react';
 import { MessageCircle, Send, Eye, AlertCircle, CheckCircle } from 'lucide-react';
 
 const Messages = () => {
@@ -88,15 +88,15 @@ const Messages = () => {
   };
 
   return (
-    <div className="h-full flex flex-col space-y-6">
+    <div className="h-full flex flex-col admin-page">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-white mb-2">Messages</h1>
-        <p className="text-white/70">View job conversations and respond to support tickets</p>
+        <h1 className="admin-page-title mb-2">Messages</h1>
+        <p className="admin-page-subtitle">View job conversations and respond to support tickets</p>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-2 border-b border-white/10">
+      <div className="flex gap-2 border-b border-gray-200">
         <button
           onClick={() => {
             setActiveTab('job_chats');
@@ -104,14 +104,14 @@ const Messages = () => {
           }}
           className={`px-6 py-3 rounded-t-lg text-sm font-medium transition-all ${
             activeTab === 'job_chats'
-              ? 'bg-orange-500 text-white'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
+              ? 'bg-blue-600 text-white'
+              : 'text-gray-700 hover:text-gray-900 hover:bg-blue-50'
           }`}
         >
           <div className="flex items-center gap-2">
             <MessageCircle size={16} />
             Job Chats
-            <span className="bg-white/20 px-2 py-0.5 rounded-full text-xs">
+            <span className="bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full text-xs">
               {jobChats.reduce((acc, chat) => acc + chat.unread, 0)}
             </span>
           </div>
@@ -124,14 +124,14 @@ const Messages = () => {
           }}
           className={`px-6 py-3 rounded-t-lg text-sm font-medium transition-all ${
             activeTab === 'support'
-              ? 'bg-orange-500 text-white'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
+              ? 'bg-blue-600 text-white'
+              : 'text-gray-700 hover:text-gray-900 hover:bg-blue-50'
           }`}
         >
           <div className="flex items-center gap-2">
             <AlertCircle size={16} />
             Support Tickets
-            <span className="bg-white/20 px-2 py-0.5 rounded-full text-xs">
+            <span className="bg-yellow-100 text-yellow-700 px-2 py-0.5 rounded-full text-xs">
               {supportTickets.filter(t => t.status === 'open').length}
             </span>
           </div>
@@ -139,11 +139,11 @@ const Messages = () => {
       </div>
 
       {/* Content Area */}
-      <div className="glass-card flex-1 flex overflow-hidden">
+      <div className="admin-card flex-1 flex overflow-hidden">
         {/* List Panel */}
-        <div className="w-96 border-r border-white/10 flex flex-col">
-          <div className="p-4 border-b border-white/10">
-            <h3 className="text-white font-semibold">
+        <div className="w-96 border-r border-gray-200 flex flex-col bg-white">
+          <div className="p-4 border-b border-gray-200">
+            <h3 className="text-gray-800 font-semibold">
               {activeTab === 'job_chats' ? 'Job Conversations' : 'Support Requests'}
             </h3>
           </div>
@@ -151,52 +151,52 @@ const Messages = () => {
           <div className="flex-1 overflow-y-auto">
             {currentData.length === 0 ? (
               <div className="p-8 text-center">
-                <MessageCircle size={48} className="mx-auto text-white/20 mb-3" />
-                <p className="text-white/50 text-sm">No messages yet</p>
+                <MessageCircle size={48} className="mx-auto text-gray-300 mb-3" />
+                <p className="text-gray-500 text-sm">No messages yet</p>
               </div>
             ) : (
-              <div className="divide-y divide-white/5">
+              <div className="divide-y divide-gray-100">
                 {currentData.map((item) => (
                   <div
                     key={item.id}
                     onClick={() => setSelectedChat(item.id)}
-                    className={`p-4 hover:bg-white/5 cursor-pointer transition-colors ${
-                      selectedChat === item.id ? 'bg-white/10' : ''
-                    } ${item.unread > 0 ? 'bg-white/5' : ''}`}
+                    className={`p-4 hover:bg-blue-50 cursor-pointer transition-colors ${
+                      selectedChat === item.id ? 'bg-blue-50' : ''
+                    } ${item.unread > 0 ? 'bg-yellow-50/60' : ''}`}
                   >
                     {activeTab === 'job_chats' ? (
                       <>
                         <div className="flex items-start justify-between mb-2">
                           <div>
-                            <p className="text-white font-medium text-sm">Job #{item.jobId}</p>
-                            <p className="text-white/70 text-xs">{item.service}</p>
+                            <p className="text-gray-800 font-medium text-sm">Job #{item.jobId}</p>
+                            <p className="text-gray-600 text-xs">{item.service}</p>
                           </div>
                           {item.unread > 0 && (
-                            <span className="bg-orange-500 text-white text-xs px-2 py-0.5 rounded-full">
+                            <span className="bg-amber-500 text-slate-900 text-xs px-2 py-0.5 rounded-full font-semibold">
                               {item.unread}
                             </span>
                           )}
                         </div>
-                        <p className="text-white/80 text-sm mb-1">{item.customer} ↔ {item.technician}</p>
-                        <p className="text-white/50 text-xs truncate">{item.lastMessage}</p>
-                        <p className="text-white/30 text-xs mt-2">{item.time}</p>
+                        <p className="text-gray-800 text-sm mb-1">{item.customer} ↔ {item.technician}</p>
+                        <p className="text-gray-500 text-xs truncate">{item.lastMessage}</p>
+                        <p className="text-gray-400 text-xs mt-2">{item.time}</p>
                       </>
                     ) : (
                       <>
                         <div className="flex items-start justify-between mb-2">
                           <div className="flex-1">
-                            <p className="text-white font-medium text-sm">{item.technician}</p>
-                            <p className="text-white/70 text-xs mt-1">{item.subject}</p>
+                            <p className="text-gray-800 font-medium text-sm">{item.technician}</p>
+                            <p className="text-gray-600 text-xs mt-1">{item.subject}</p>
                           </div>
                           <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                             item.status === 'open' 
-                              ? 'bg-green-500/20 text-green-400' 
-                              : 'bg-gray-500/20 text-gray-400'
+                              ? 'bg-green-100 text-green-700' 
+                              : 'bg-gray-100 text-gray-700'
                           }`}>
                             {item.status === 'open' ? 'Open' : 'Closed'}
                           </span>
                         </div>
-                        <p className="text-white/30 text-xs mt-2">{item.time}</p>
+                        <p className="text-gray-400 text-xs mt-2">{item.time}</p>
                       </>
                     )}
                   </div>
@@ -207,13 +207,13 @@ const Messages = () => {
         </div>
 
         {/* Chat Panel */}
-        <div className="flex-1 flex flex-col">
+        <div className="flex-1 flex flex-col bg-white">
           {!selectedData ? (
             <div className="flex-1 flex items-center justify-center">
               <div className="text-center">
-                <MessageCircle size={64} className="mx-auto text-white/20 mb-4" />
-                <p className="text-white/50 text-lg">Select a conversation</p>
-                <p className="text-white/30 text-sm mt-2">
+                <MessageCircle size={64} className="mx-auto text-gray-300 mb-4" />
+                <p className="text-gray-600 text-lg">Select a conversation</p>
+                <p className="text-gray-500 text-sm mt-2">
                   {activeTab === 'job_chats' 
                     ? 'View customer-technician chats' 
                     : 'Respond to technician support requests'}
@@ -223,30 +223,30 @@ const Messages = () => {
           ) : (
             <>
               {/* Chat Header */}
-              <div className="p-4 border-b border-white/10 flex items-center justify-between">
+              <div className="p-4 border-b border-gray-200 flex items-center justify-between">
                 <div>
                   {activeTab === 'job_chats' ? (
                     <>
-                      <p className="text-white font-semibold">Job #{selectedData.jobId} - {selectedData.service}</p>
-                      <p className="text-white/70 text-sm">{selectedData.customer} ↔ {selectedData.technician}</p>
+                      <p className="text-gray-800 font-semibold">Job #{selectedData.jobId} - {selectedData.service}</p>
+                      <p className="text-gray-600 text-sm">{selectedData.customer} ↔ {selectedData.technician}</p>
                     </>
                   ) : (
                     <>
-                      <p className="text-white font-semibold">{selectedData.technician}</p>
-                      <p className="text-white/70 text-sm">{selectedData.subject}</p>
+                      <p className="text-gray-800 font-semibold">{selectedData.technician}</p>
+                      <p className="text-gray-600 text-sm">{selectedData.subject}</p>
                     </>
                   )}
                 </div>
 
                 {activeTab === 'job_chats' ? (
-                  <span className="flex items-center gap-2 text-blue-400 text-sm">
+                  <span className="flex items-center gap-2 text-blue-700 text-sm">
                     <Eye size={16} />
                     View Only
                   </span>
                 ) : selectedData.status === 'open' && (
                   <button
                     onClick={() => closeTicket(selectedData.id)}
-                    className="flex items-center gap-2 px-4 py-2 bg-green-500/20 text-green-400 rounded-lg hover:bg-green-500/30 transition-colors text-sm"
+                    className="flex items-center gap-2 px-4 py-2 bg-green-100 text-green-700 rounded-lg hover:bg-green-200 transition-colors text-sm"
                   >
                     <CheckCircle size={16} />
                     Close Ticket
@@ -261,18 +261,18 @@ const Messages = () => {
                     key={index}
                     className={`flex ${msg.sender === 'admin' ? 'justify-end' : 'justify-start'}`}
                   >
-                    <div className={`max-w-md ${
+                    <div className={`max-w-md border ${
                       msg.sender === 'admin' 
-                        ? 'bg-orange-500/20 text-white' 
+                        ? 'bg-blue-600 text-white border-blue-600' 
                         : msg.sender === 'technician'
-                        ? 'bg-purple-500/20 text-white'
-                        : 'bg-blue-500/20 text-white'
+                        ? 'bg-gray-100 text-gray-800 border-gray-200'
+                        : 'bg-blue-100 text-gray-800 border-blue-200'
                     } rounded-lg p-3`}>
-                      <p className="text-xs text-white/50 mb-1">
+                      <p className={`text-xs mb-1 ${msg.sender === 'admin' ? 'text-blue-100' : 'text-gray-500'}`}>
                         {msg.sender === 'admin' ? 'You (Admin)' : msg.sender === 'technician' ? 'Technician' : 'Customer'}
                       </p>
                       <p className="text-sm">{msg.text}</p>
-                      <p className="text-xs text-white/40 mt-2">{msg.time}</p>
+                      <p className={`text-xs mt-2 ${msg.sender === 'admin' ? 'text-blue-100' : 'text-gray-400'}`}>{msg.time}</p>
                     </div>
                   </div>
                 ))}
@@ -280,7 +280,7 @@ const Messages = () => {
 
               {/* Reply Box (Only for Support Tickets) */}
               {activeTab === 'support' && selectedData.status === 'open' && (
-                <div className="p-4 border-t border-white/10">
+                <div className="p-4 border-t border-gray-200">
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -288,7 +288,7 @@ const Messages = () => {
                       onChange={(e) => setReplyText(e.target.value)}
                       onKeyPress={(e) => e.key === 'Enter' && handleSendReply()}
                       placeholder="Type your reply..."
-                      className="flex-1 bg-white/10 border border-white/20 rounded-lg px-4 py-3 text-white placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                      className="flex-1 bg-white border border-gray-300 rounded-lg px-4 py-3 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500"
                     />
                     <button
                       onClick={handleSendReply}

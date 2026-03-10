@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { adminAPI } from '../../services/api';
 import StatsCard from '../../components/admin/dashboard/StatsCard';
 import { Briefcase, Users, DollarSign, Clock } from 'lucide-react';
@@ -41,13 +41,13 @@ const Overview = () => {
 
   const getStatusBadge = (status) => {
     const styles = {
-      'pending': 'bg-yellow-500/20 text-yellow-400',
-      'accepted': 'bg-blue-500/20 text-blue-400',
-      'in-progress': 'bg-purple-500/20 text-purple-400',
-      'completed': 'bg-green-500/20 text-green-400',
-      'cancelled': 'bg-red-500/20 text-red-400',
+      'pending': 'bg-yellow-100 text-yellow-700',
+      'accepted': 'bg-blue-100 text-blue-700',
+      'in-progress': 'bg-blue-100 text-blue-700',
+      'completed': 'bg-green-100 text-green-700',
+      'cancelled': 'bg-red-100 text-red-700',
     };
-    return styles[status] || 'bg-gray-500/20 text-gray-400';
+    return styles[status] || 'bg-gray-100 text-gray-700';
   };
 
   const formatDate = (dateString) => {
@@ -62,17 +62,17 @@ const Overview = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="text-white text-xl">Loading...</div>
+        <div className="text-gray-700 text-xl">Loading...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page">
       {/* Page Title */}
       <div>
-        <h1 className="text-3xl font-bold text-white mb-2">Dashboard Overview</h1>
-        <p className="text-white/70">Track your platform's performance and metrics</p>
+        <h1 className="admin-page-title mb-2">Dashboard Overview</h1>
+        <p className="admin-page-subtitle">Track your platform's performance and metrics</p>
       </div>
 
       {/* Stats Cards */}
@@ -99,13 +99,13 @@ const Overview = () => {
           title="Pending"
           value={stats.pendingJobs}
           icon={Clock}
-          color="purple"
+          color="blue"
         />
       </div>
 
       {/* Revenue Trend Chart */}
-      <div className="glass-card p-6">
-        <h2 className="text-2xl font-bold text-white mb-6">Revenue Trend</h2>
+      <div className="admin-card-pad">
+        <h2 className="admin-section-title mb-6">Revenue Trend</h2>
         
         {/* Simple Chart Placeholder */}
         <div className="h-64 flex items-end justify-around gap-2 px-4">
@@ -113,28 +113,28 @@ const Overview = () => {
             const height = Math.random() * 80 + 20; // Random height between 20-100%
             return (
               <div key={month} className="flex-1 flex flex-col items-center gap-2">
-                <div className="w-full bg-gradient-to-t from-orange-500 to-orange-600 rounded-t-lg transition-all hover:from-orange-400 hover:to-orange-500" 
+                <div className="w-full bg-gradient-to-t from-blue-600 to-cyan-400 rounded-t-lg transition-all hover:from-blue-500 hover:to-cyan-300" 
                      style={{ height: `${height}%` }}>
                 </div>
-                <span className="text-white/50 text-xs">{month}</span>
+                <span className="text-gray-600 text-xs">{month}</span>
               </div>
             );
           })}
         </div>
         
         <div className="mt-4 text-center">
-          <p className="text-white/50 text-sm">Monthly Revenue Trend (Last 7 Months)</p>
+          <p className="text-gray-600 text-sm">Monthly Revenue Trend (Last 7 Months)</p>
         </div>
       </div>
 
       {/* All Jobs Table */}
-      <div className="glass-card p-6">
+      <div className="admin-card-pad">
         <div className="flex items-center justify-between mb-6">
-          <h2 className="text-2xl font-bold text-white">All Jobs</h2>
+          <h2 className="admin-section-title">All Jobs</h2>
           {recentJobs.length > 0 && (
             <button 
               onClick={() => window.location.href = '/admin/jobs'}
-              className="text-orange-500 hover:text-orange-400 text-sm font-medium"
+              className="text-blue-600 hover:text-blue-700 text-sm font-medium"
             >
               View All →
             </button>
@@ -143,40 +143,40 @@ const Overview = () => {
 
         {recentJobs.length === 0 ? (
           <div className="text-center py-12">
-            <p className="text-white/50 text-lg mb-4">No jobs found</p>
-            <p className="text-white/30 text-sm">Jobs will appear here once customers book services</p>
+            <p className="text-gray-600 text-lg mb-4">No jobs found</p>
+            <p className="text-gray-500 text-sm">Jobs will appear here once customers book services</p>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full">
               <thead>
-                <tr className="border-b border-white/10">
-                  <th className="text-left text-white/70 font-medium text-sm py-3 px-4">Customer</th>
-                  <th className="text-left text-white/70 font-medium text-sm py-3 px-4">Service</th>
-                  <th className="text-left text-white/70 font-medium text-sm py-3 px-4">Technician</th>
-                  <th className="text-left text-white/70 font-medium text-sm py-3 px-4">Status</th>
-                  <th className="text-left text-white/70 font-medium text-sm py-3 px-4">Date</th>
+                <tr>
+                  <th className="admin-table-head text-left py-3 px-4">Customer</th>
+                  <th className="admin-table-head text-left py-3 px-4">Service</th>
+                  <th className="admin-table-head text-left py-3 px-4">Technician</th>
+                  <th className="admin-table-head text-left py-3 px-4">Status</th>
+                  <th className="admin-table-head text-left py-3 px-4">Date</th>
                 </tr>
               </thead>
               <tbody>
                 {recentJobs.map((job) => (
-                  <tr key={job.id} className="border-b border-white/5 hover:bg-white/5 transition-colors">
+                  <tr key={job.id} className="admin-table-row">
                     <td className="py-4 px-4">
-                      <p className="text-white font-medium">{job.customer?.name || 'N/A'}</p>
+                      <p className="text-gray-800 font-medium">{job.customer?.name || 'N/A'}</p>
                     </td>
                     <td className="py-4 px-4">
-                      <p className="text-white">{job.service?.name || 'N/A'}</p>
+                      <p className="text-gray-700">{job.service?.name || 'N/A'}</p>
                     </td>
                     <td className="py-4 px-4">
-                      <p className="text-white">{job.technician?.name || 'Not Assigned'}</p>
+                      <p className="text-gray-700">{job.technician?.name || 'Not Assigned'}</p>
                     </td>
                     <td className="py-4 px-4">
-                      <span className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(job.status)}`}>
+                      <span className={`admin-chip capitalize ${getStatusBadge(job.status)}`}>
                         {job.status}
                       </span>
                     </td>
                     <td className="py-4 px-4">
-                      <p className="text-white/70 text-sm">{formatDate(job.createdAt)}</p>
+                      <p className="text-gray-600 text-sm">{formatDate(job.createdAt)}</p>
                     </td>
                   </tr>
                 ))}

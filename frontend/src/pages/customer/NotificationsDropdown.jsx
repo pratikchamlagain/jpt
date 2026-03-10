@@ -52,6 +52,7 @@ const NotificationsDropdown = () => {
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
+  const isFetchingRef = useRef(false);
 
   // Close on outside click
   useEffect(() => {
@@ -64,9 +65,11 @@ const NotificationsDropdown = () => {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = async (silent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const response = await customerAPI.getNotifications(20);
       if (response.data.success) {
         const notifs = response.data.data || [];
@@ -76,7 +79,8 @@ const NotificationsDropdown = () => {
     } catch (error) {
       console.error('Error fetching notifications:', error);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+      isFetchingRef.current = false;
     }
   };
 
@@ -84,8 +88,20 @@ const NotificationsDropdown = () => {
     const token = localStorage.getItem('token');
     if (!token) return;
     fetchNotifications();
-    const interval = setInterval(fetchNotifications, 30000);
+    const interval = setInterval(() => fetchNotifications(true), 10000);
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchNotifications();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleWindowFocus = () => fetchNotifications(true);
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
   }, []);
 
   const markAsRead = async (id) => {

@@ -65,23 +65,23 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
 
       {/* Modal */}
       <div className="fixed inset-0 flex items-center justify-center z-50 p-4">
-        <div className="glass-card w-full max-w-md p-6 relative">
+        <div className="bg-white w-full max-w-md p-6 relative rounded-xl border border-gray-200 shadow-xl">
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-white/70 hover:text-white transition-colors"
+            className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 transition-colors"
           >
             <X size={20} />
           </button>
 
           {/* Header */}
           <div className="mb-6">
-            <h2 className="text-2xl font-bold text-white mb-2">Reassign Technician</h2>
-            <p className="text-white/70 text-sm">
+            <h2 className="text-2xl font-bold text-blue-700 mb-2">Reassign Technician</h2>
+            <p className="text-gray-700 text-sm">
               Job #{job?.id} - {job?.service?.name}
             </p>
             {job?.technician && (
-              <p className="text-white/50 text-xs mt-1">
+              <p className="text-gray-500 text-xs mt-1">
                 Current: {job.technician.name}
               </p>
             )}
@@ -89,20 +89,20 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
 
           {/* Error Message */}
           {error && (
-            <div className="bg-red-500/20 border border-red-500/50 rounded-lg p-3 mb-4">
-              <p className="text-red-200 text-sm">{error}</p>
+            <div className="bg-red-50 border border-red-200 rounded-lg p-3 mb-4">
+              <p className="text-red-700 text-sm">{error}</p>
             </div>
           )}
 
           {/* Technician Selection */}
           <div className="mb-6">
-            <label className="block text-white text-sm font-medium mb-3">
+            <label className="block text-gray-700 text-sm font-medium mb-3">
               Select New Technician
             </label>
             
             <div className="space-y-2 max-h-96 overflow-y-auto">
               {technicians.length === 0 ? (
-                <p className="text-white/50 text-sm text-center py-4">
+                <p className="text-gray-500 text-sm text-center py-4">
                   No available technicians
                 </p>
               ) : (
@@ -111,8 +111,8 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
                     key={tech.id}
                     className={`flex items-center gap-3 p-3 rounded-lg border-2 cursor-pointer transition-all ${
                       selectedTechnician === tech.id.toString()
-                        ? 'border-orange-500 bg-orange-500/10'
-                        : 'border-white/10 hover:border-white/20 hover:bg-white/5'
+                        ? 'border-blue-400 bg-blue-500/10'
+                        : 'border-gray-200 hover:border-blue-300 hover:bg-blue-50'
                     }`}
                   >
                     <input
@@ -121,26 +121,26 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
                       value={tech.id}
                       checked={selectedTechnician === tech.id.toString()}
                       onChange={(e) => setSelectedTechnician(e.target.value)}
-                      className="w-4 h-4 text-orange-500"
+                      className="w-4 h-4 text-blue-500"
                     />
                     
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center text-white font-bold flex-shrink-0">
+                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold flex-shrink-0">
                       {tech.name.charAt(0)}
                     </div>
                     
                     <div className="flex-1 min-w-0">
-                      <p className="text-white font-medium">{tech.name}</p>
+                      <p className="text-gray-800 font-medium">{tech.name}</p>
                       <div className="flex flex-wrap gap-1 mt-1">
                         {tech.services?.map((service) => (
                           <span 
                             key={service.id}
-                            className="text-xs text-orange-400"
+                            className="text-xs text-blue-700"
                           >
                             {service.name}
                           </span>
-                        )) || <span className="text-white/50 text-xs">No services</span>}
+                        )) || <span className="text-gray-500 text-xs">No services</span>}
                       </div>
-                      <div className="flex gap-3 mt-1 text-xs text-white/50">
+                      <div className="flex gap-3 mt-1 text-xs text-gray-500">
                         <span>{tech.total_jobs || 0} jobs</span>
                         <span>★ {tech.rating || '0.0'}</span>
                       </div>
@@ -155,7 +155,7 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
           <div className="flex gap-3">
             <button
               onClick={onClose}
-              className="flex-1 px-4 py-3 bg-white/10 hover:bg-white/20 text-white rounded-lg transition-colors"
+              className="flex-1 px-4 py-3 bg-red-600 hover:bg-red-700 text-white rounded-lg transition-colors"
             >
               Cancel
             </button>

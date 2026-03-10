@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect } from 'react';
 import { adminAPI } from '../../services/api';
 import { MessageCircle, Search } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { getImageUrl } from '../../utils/imageHelper';
 
 const AllTechnicians = () => {
   const navigate = useNavigate();
@@ -86,41 +87,41 @@ const AllTechnicians = () => {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
-        <div className="text-white text-xl">Loading technicians...</div>
+        <div className="text-gray-700 text-xl">Loading technicians...</div>
       </div>
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="admin-page">
       {/* Header with Search */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-white mb-2">All Technicians</h1>
-          <p className="text-white/70">Manage your service providers</p>
+          <h1 className="admin-page-title mb-2">All Technicians</h1>
+          <p className="admin-page-subtitle">Manage your service providers</p>
         </div>
 
         {/* Search Bar */}
         <div className="relative w-80">
-          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-white/50" size={18} />
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
           <input
             type="text"
             placeholder="Search technicians..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full pl-10 pr-4 py-2 bg-white/10 border border-white/20 rounded-lg text-white text-sm placeholder-white/50 focus:outline-none focus:ring-2 focus:ring-orange-500 transition-all"
+            className="w-full pl-10 pr-4 py-2 bg-white border border-gray-300 rounded-lg text-gray-800 text-sm placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all"
           />
         </div>
       </div>
 
       {/* Service Category Tabs */}
-      <div className="flex gap-2 border-b border-white/10 pb-4">
+      <div className="flex gap-2 border-b border-gray-200 pb-4">
         <button
           onClick={() => setActiveFilter('all')}
           className={`px-6 py-2 rounded-t-lg text-sm font-medium transition-all ${
             activeFilter === 'all'
-              ? 'bg-orange-500 text-white'
-              : 'text-white/70 hover:text-white hover:bg-white/5'
+              ? 'bg-blue-600 text-white'
+              : 'text-gray-700 hover:text-gray-900 hover:bg-blue-50'
           }`}
         >
           All
@@ -131,8 +132,8 @@ const AllTechnicians = () => {
             onClick={() => setActiveFilter(service.name)}
             className={`px-6 py-2 rounded-t-lg text-sm font-medium transition-all flex items-center gap-2 ${
               activeFilter === service.name
-                ? 'bg-orange-500 text-white'
-                : 'text-white/70 hover:text-white hover:bg-white/5'
+                ? 'bg-blue-600 text-white'
+                : 'text-gray-700 hover:text-gray-900 hover:bg-blue-50'
             }`}
           >
             <span>{service.icon}</span>
@@ -143,8 +144,8 @@ const AllTechnicians = () => {
 
       {/* Technicians Grid */}
       {filteredTechnicians.length === 0 ? (
-        <div className="glass-card p-12 text-center">
-          <p className="text-white/50 text-lg">
+        <div className="admin-card p-12 text-center">
+          <p className="text-gray-600 text-lg">
             {searchQuery 
               ? `No technicians found matching "${searchQuery}"` 
               : technicians.length === 0 
@@ -161,11 +162,11 @@ const AllTechnicians = () => {
             const status = isActive ? 'Active' : 'Available';
             
             return (
-              <div key={tech.id} className="glass-card p-6 hover:bg-white/15 transition-all">
+              <div key={tech.id} className="admin-card-pad hover:shadow-lg">
                 {/* Header with Status Badge */}
                 <div className="flex items-start justify-between mb-4">
                   <div className="flex-1">
-                    <h3 className="text-xl font-semibold text-white mb-2">{tech.name}</h3>
+                    <h3 className="text-xl font-semibold text-gray-800 mb-2">{tech.name}</h3>
                     
                     {/* Profession Badge */}
                     <div className="flex flex-wrap gap-2 mb-3">
@@ -173,37 +174,31 @@ const AllTechnicians = () => {
                         tech.services.map((service) => (
                           <span 
                             key={service.id}
-                            className="px-3 py-1 bg-purple-500/20 text-purple-300 text-sm rounded-full font-medium"
+                            className="admin-chip bg-blue-100 text-blue-700 text-sm"
                           >
                             {service.name}
                           </span>
                         ))
                       ) : (
-                        <span className="text-white/50 text-sm italic">No service assigned</span>
+                        <span className="text-gray-500 text-sm italic">No service assigned</span>
                       )}
                     </div>
 
                     {/* Status Badge */}
-                    <span className={`inline-block px-3 py-1 rounded-full text-xs font-medium ${
+                    <span className={`inline-block admin-chip ${
                       isActive 
-                        ? 'bg-green-500/20 text-green-400' 
-                        : 'bg-blue-500/20 text-blue-400'
+                        ? 'bg-green-100 text-green-700' 
+                        : 'bg-blue-100 text-blue-700'
                     }`}>
                       {status}
                     </span>
                   </div>
 
                   {/* Profile Picture */}
-                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center flex-shrink-0 shadow-lg">
-                    {tech.profile_image ? (
+                  <div className="w-16 h-16 rounded-full overflow-hidden bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center flex-shrink-0 shadow-lg">
+                    {(tech.profile_image || tech.profileImage) ? (
                       <img 
-                        src={(() => {
-                          const path = tech.profile_image;
-                          if (path.startsWith('http://') || path.startsWith('https://')) return path;
-                          const apiBaseUrl = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-                          const backendUrl = apiBaseUrl.replace('/api', '');
-                          return `${backendUrl}${path.startsWith('/') ? path : '/' + path}`;
-                        })()} 
+                        src={getImageUrl(tech.profile_image || tech.profileImage)}
                         alt={tech.name}
                         className="w-full h-full object-cover"
                       />
@@ -217,20 +212,20 @@ const AllTechnicians = () => {
 
                 {/* Stats Grid */}
                 <div className="grid grid-cols-2 gap-3 mb-4">
-                  <div className="bg-purple-800/30 rounded-lg p-3">
-                    <p className="text-white/50 text-xs mb-1">Total Jobs</p>
-                    <p className="text-white text-xl font-bold">{tech.total_jobs || 0}</p>
+                  <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                    <p className="text-gray-500 text-xs mb-1">Total Jobs</p>
+                    <p className="text-gray-800 text-xl font-bold">{tech.total_jobs || 0}</p>
                   </div>
-                  <div className="bg-purple-800/30 rounded-lg p-3">
-                    <p className="text-white/50 text-xs mb-1">Completed</p>
-                    <p className="text-white text-xl font-bold">{tech.completed_jobs || 0}</p>
+                  <div className="bg-gray-50 rounded-lg p-3 border border-gray-200">
+                    <p className="text-gray-500 text-xs mb-1">Completed</p>
+                    <p className="text-gray-800 text-xl font-bold">{tech.completed_jobs || 0}</p>
                   </div>
                 </div>
 
                 {/* Contact & Earnings */}
                 <div className="space-y-2 mb-4">
-                  <p className="text-white/70 text-sm">📞 {tech.phone || 'N/A'}</p>
-                  <p className="text-orange-400 text-lg font-bold">
+                  <p className="text-gray-700 text-sm">Phone: {tech.phone || 'N/A'}</p>
+                  <p className="text-blue-700 text-lg font-bold">
                     NPR {earnings.toLocaleString()}
                   </p>
                 </div>

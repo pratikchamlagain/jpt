@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { User, LogOut, Settings } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import NotificationsDropdown from '../NotificationsDropdown';
@@ -43,12 +43,12 @@ const Navbar = () => {
   }, [showProfileDropdown]);
 
   return (
-    <div className="bg-white/5 backdrop-blur-lg border-b border-white/10 px-6 py-4 sticky top-0 z-[100]">
+    <div className="bg-white border-b border-gray-200 px-6 py-4 sticky top-0 z-[100]">
       <div className="flex items-center justify-between">
         {/* Welcome Section */}
         <div>
-          <h2 className="text-white text-lg font-semibold">Welcome, {adminName}</h2>
-          <p className="text-white/50 text-sm">{getCurrentDate()}</p>
+          <h2 className="text-blue-700 text-lg font-semibold">Welcome, {adminName}</h2>
+          <p className="text-gray-500 text-sm">{getCurrentDate()}</p>
         </div>
 
         {/* Right Section */}
@@ -60,12 +60,12 @@ const Navbar = () => {
           <div className="relative" ref={dropdownRef}>
             <button
               onClick={() => setShowProfileDropdown(!showProfileDropdown)}
-              className="flex items-center gap-3 p-2 rounded-lg hover:bg-white/10 transition-colors"
+              className="flex items-center gap-3 p-2 rounded-lg hover:bg-gray-100 transition-colors"
             >
-              <span className="text-white text-sm font-medium hidden md:block">{adminName}</span>
+              <span className="text-gray-700 text-sm font-medium hidden md:block">{adminName}</span>
               
               {/* Profile Picture */}
-              <div className="w-10 h-10 rounded-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center overflow-hidden">
+              <div className="w-10 h-10 rounded-full bg-blue-600 flex items-center justify-center overflow-hidden">
                 {adminPhoto ? (
                   <img 
                     src={getImageUrl(adminPhoto)} 
@@ -80,20 +80,20 @@ const Navbar = () => {
 
             {/* Profile Dropdown */}
             {showProfileDropdown && (
-              <div className="absolute right-0 mt-2 w-56 bg-purple-900/95 backdrop-blur-lg border border-white/10 rounded-lg shadow-2xl z-[9999]">
+              <div className="absolute right-0 mt-2 w-56 bg-white border border-gray-200 rounded-lg shadow-xl z-[9999]">
                 <div className="p-2">
                   <button
                     onClick={() => {
                       setShowProfileDropdown(false);
                       navigate('/admin/settings');
                     }}
-                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-white/10 transition-colors text-white"
+                    className="w-full flex items-center gap-3 px-4 py-3 rounded-lg hover:bg-gray-100 transition-colors text-gray-700"
                   >
                     <Settings size={18} />
                     <span>Settings</span>
                   </button>
 
-                  <div className="border-t border-white/10 my-2" />
+                  <div className="border-t border-gray-200 my-2" />
 
                   <button
                     onClick={handleLogout}

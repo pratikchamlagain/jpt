@@ -92,7 +92,12 @@ export const adminAPI = {
   getAllTechnicians: () => api.get('/admin/technicians'),
   getTechniciansByService: (serviceId) =>
     api.get(`/admin/technicians/service/${serviceId}`),
-  createTechnician: (data) => api.post('/admin/technicians', data),
+  createTechnician: (data) => {
+    const config = data instanceof FormData
+      ? { headers: { 'Content-Type': 'multipart/form-data' } }
+      : undefined;
+    return api.post('/admin/technicians', data, config);
+  },
   updateTechnicianStatus: (id, status) =>
     api.put(`/admin/technicians/${id}/status`, status),
   getAllBookings: (params) => api.get('/admin/bookings', { params }),

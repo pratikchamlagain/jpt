@@ -1,4 +1,4 @@
-// Format currency
+﻿// Format currency
 export const formatCurrency = (amount) => {
   return new Intl.NumberFormat('en-NP', {
     style: 'currency',
@@ -30,7 +30,7 @@ export const getStatusColor = (status) => {
   const colors = {
     pending: 'bg-yellow-500',
     accepted: 'bg-blue-500',
-    'in-progress': 'bg-purple-500',
+    'in-progress': 'bg-blue-500',
     completed: 'bg-green-500',
     cancelled: 'bg-red-500',
   };
@@ -42,7 +42,7 @@ export const getStatusTextColor = (status) => {
   const colors = {
     pending: 'text-yellow-500',
     accepted: 'text-blue-500',
-    'in-progress': 'text-purple-500',
+    'in-progress': 'text-blue-500',
     completed: 'text-green-500',
     cancelled: 'text-red-500',
   };

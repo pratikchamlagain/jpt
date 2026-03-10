@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { adminAPI } from '../../services/api';
-import { Check, AlertCircle, Upload, X } from 'lucide-react';
+import { AlertCircle, Upload, X } from 'lucide-react';
 
 const HireTechnician = () => {
   const [formData, setFormData] = useState({
@@ -18,7 +18,6 @@ const HireTechnician = () => {
   const [imagePreview, setImagePreview] = useState(null);
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(false);
-  const [success, setSuccess] = useState(false);
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -42,7 +41,6 @@ const HireTechnician = () => {
       [e.target.name]: e.target.value,
     });
     setError('');
-    setSuccess(false);
   };
 
   const handleServiceToggle = (serviceId) => {
@@ -102,7 +100,6 @@ const HireTechnician = () => {
 
     setLoading(true);
     setError('');
-    setSuccess(false);
 
     try {
       // Create FormData for file upload
@@ -124,7 +121,7 @@ const HireTechnician = () => {
 
       if (response.data.success) {
         // Don't show success toast - notification will appear in dropdown instead
-        
+
         // Reset form
         setFormData({
           name: '',
@@ -147,40 +144,29 @@ const HireTechnician = () => {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-4xl mx-auto admin-page">
       {/* Header */}
       <div>
-        <h1 className="text-3xl font-bold text-white mb-2">Hire New Technician</h1>
-        <p className="text-white/70">Add a new service provider to your platform</p>
+        <h1 className="admin-page-title mb-2">Hire New Technician</h1>
+        <p className="admin-page-subtitle">Add a new service provider to your platform</p>
       </div>
-
-      {/* Success Message */}
-      {success && (
-        <div className="bg-green-500/20 border border-green-500/50 rounded-lg p-4 flex items-center gap-3">
-          <Check className="text-green-400" size={24} />
-          <div>
-            <p className="text-green-400 font-medium">Technician hired successfully!</p>
-            <p className="text-green-300/70 text-sm">They can now log in with password: Technician@123</p>
-          </div>
-        </div>
-      )}
 
       {/* Error Message */}
       {error && (
-        <div className="bg-red-500/20 border border-red-500/50 rounded-lg p-4 flex items-center gap-3">
-          <AlertCircle className="text-red-400" size={24} />
-          <p className="text-red-200">{error}</p>
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="text-red-600" size={24} />
+          <p className="text-red-700">{error}</p>
         </div>
       )}
 
       {/* Form */}
-      <form onSubmit={handleSubmit} className="glass-card p-8 space-y-6">
+      <form onSubmit={handleSubmit} className="admin-card p-6 space-y-6">
         {/* Profile Picture Upload */}
         <div>
-          <h2 className="text-xl font-bold text-white mb-4">Profile Picture (Optional)</h2>
+          <h2 className="admin-section-title mb-4">Profile Picture (Optional)</h2>
           <div className="flex items-center gap-6">
             {/* Preview */}
-            <div className="w-32 h-32 rounded-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center text-white text-4xl font-bold overflow-hidden">
+            <div className="w-32 h-32 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white text-4xl font-bold overflow-hidden">
               {imagePreview ? (
                 <img src={imagePreview} alt="Preview" className="w-full h-full object-cover" />
               ) : (
@@ -191,7 +177,7 @@ const HireTechnician = () => {
             {/* Upload Button */}
             <div className="flex-1">
               {!imagePreview ? (
-                <label className="btn-secondary cursor-pointer inline-flex items-center gap-2">
+                <label className="btn-secondary-light cursor-pointer inline-flex items-center gap-2">
                   <Upload size={18} />
                   Upload Photo
                   <input
@@ -205,13 +191,13 @@ const HireTechnician = () => {
                 <button
                   type="button"
                   onClick={removeImage}
-                  className="btn-secondary inline-flex items-center gap-2"
+                  className="btn-secondary-light inline-flex items-center gap-2"
                 >
                   <X size={18} />
                   Remove Photo
                 </button>
               )}
-              <p className="text-white/50 text-xs mt-2">
+              <p className="text-gray-500 text-xs mt-2">
                 JPG, PNG or GIF (Max 5MB). Optional - technician can add later.
               </p>
             </div>
@@ -220,10 +206,10 @@ const HireTechnician = () => {
 
         {/* Personal Information */}
         <div>
-          <h2 className="text-xl font-bold text-white mb-4">Personal Information</h2>
+          <h2 className="admin-section-title mb-4">Personal Information</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Full Name *
               </label>
               <input
@@ -232,13 +218,13 @@ const HireTechnician = () => {
                 value={formData.name}
                 onChange={handleChange}
                 placeholder="Enter technician name"
-                className="input-field"
+                className="admin-input"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Contact Number *
               </label>
               <input
@@ -247,13 +233,13 @@ const HireTechnician = () => {
                 value={formData.phone}
                 onChange={handleChange}
                 placeholder="+977 98XXXXXXXX"
-                className="input-field"
+                className="admin-input"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Email *
               </label>
               <input
@@ -262,13 +248,13 @@ const HireTechnician = () => {
                 value={formData.email}
                 onChange={handleChange}
                 placeholder="email@example.com"
-                className="input-field"
+                className="admin-input"
                 required
               />
             </div>
 
             <div>
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Address
               </label>
               <input
@@ -277,7 +263,7 @@ const HireTechnician = () => {
                 value={formData.address}
                 onChange={handleChange}
                 placeholder="Enter address"
-                className="input-field"
+                className="admin-input"
               />
             </div>
           </div>
@@ -285,10 +271,10 @@ const HireTechnician = () => {
 
         {/* Bank Details */}
         <div>
-          <h2 className="text-xl font-bold text-white mb-4">Bank Details</h2>
+          <h2 className="admin-section-title mb-4">Bank Details</h2>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Bank Name
               </label>
               <input
@@ -297,12 +283,12 @@ const HireTechnician = () => {
                 value={formData.bank_name}
                 onChange={handleChange}
                 placeholder="e.g., Nepal Bank Limited"
-                className="input-field"
+                className="admin-input"
               />
             </div>
 
             <div>
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Account Number
               </label>
               <input
@@ -311,12 +297,12 @@ const HireTechnician = () => {
                 value={formData.account_number}
                 onChange={handleChange}
                 placeholder="Enter account number"
-                className="input-field"
+                className="admin-input"
               />
             </div>
 
             <div className="md:col-span-2">
-              <label className="block text-white text-sm font-medium mb-2">
+              <label className="block text-gray-700 text-sm font-medium mb-2">
                 Account Holder Name
               </label>
               <input
@@ -325,18 +311,18 @@ const HireTechnician = () => {
                 value={formData.account_holder_name}
                 onChange={handleChange}
                 placeholder="Name as per bank account"
-                className="input-field"
+                className="admin-input"
               />
             </div>
           </div>
-          <p className="text-white/50 text-xs mt-2">
-            💡 Bank details needed for monthly salary transfers (95% of earnings after 5% platform fee)
+          <p className="text-gray-500 text-xs mt-2">
+            Bank details needed for monthly salary transfers (95% of earnings after 5% platform fee)
           </p>
         </div>
 
         {/* Services */}
         <div>
-          <h2 className="text-xl font-bold text-white mb-4">Services / Specializations *</h2>
+          <h2 className="admin-section-title mb-4">Services / Specializations *</h2>
           <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
             {services.map((service) => (
               <button
@@ -345,12 +331,12 @@ const HireTechnician = () => {
                 onClick={() => handleServiceToggle(service.id)}
                 className={`p-4 rounded-lg border-2 transition-all text-left ${
                   formData.services.includes(service.id)
-                    ? 'border-orange-500 bg-orange-500/20'
-                    : 'border-white/20 bg-white/5 hover:border-white/40'
+                    ? 'border-blue-400 bg-blue-50'
+                    : 'border-gray-300 bg-white hover:border-blue-300'
                 }`}
               >
                 <div className="text-2xl mb-2">{service.icon}</div>
-                <div className="text-white font-medium">{service.name}</div>
+                <div className="text-gray-800 font-medium">{service.name}</div>
               </button>
             ))}
           </div>
@@ -360,12 +346,12 @@ const HireTechnician = () => {
         </div>
 
         {/* Password Info */}
-        <div className="bg-blue-500/10 border border-blue-500/20 rounded-lg p-4">
-          <h3 className="text-blue-300 font-semibold mb-2">🔐 Auto-generated Password</h3>
-          <p className="text-blue-200/80 text-sm">
+        <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
+          <h3 className="text-blue-700 font-semibold mb-2">Auto-generated Password</h3>
+          <p className="text-gray-800 text-sm">
             Password will be generated upon submission: <strong>Technician@123</strong>
           </p>
-          <p className="text-blue-200/60 text-xs mt-1">
+          <p className="text-gray-600 text-xs mt-1">
             Technician can change this password after first login
           </p>
         </div>

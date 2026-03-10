@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+﻿import { useState, useEffect, useRef } from 'react';
 import { Bell, X, CheckCircle, AlertCircle, Users, Briefcase, DollarSign, Lock, User, XCircle, Shuffle } from 'lucide-react';
 import { adminAPI } from '../../../services/api';
 
@@ -7,6 +7,7 @@ const NotificationsDropdown = () => {
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const isFetchingRef = useRef(false);
 
   const getNotificationIcon = (type) => {
     const iconMap = {
@@ -31,13 +32,13 @@ const NotificationsDropdown = () => {
   const getNotificationColor = (type) => {
     const colorMap = {
       profile_updated: 'green',
-      password_changed: 'orange',
+      password_changed: 'yellow',
       job_created: 'blue',
       job_accepted: 'green',
       job_in_progress: 'blue',
       job_completed: 'green',
       job_cancelled: 'red',
-      job_reassigned: 'purple',
+      job_reassigned: 'blue',
       technician_hired: 'green',
       technician_activated: 'green',
       technician_deactivated: 'red',
@@ -64,9 +65,11 @@ const NotificationsDropdown = () => {
     return notifDate.toLocaleDateString();
   };
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = async (silent = false) => {
+    if (isFetchingRef.current) return;
+    isFetchingRef.current = true;
     try {
-      setLoading(true);
+      if (!silent) setLoading(true);
       const response = await adminAPI.getNotifications(20);
       
       if (response.data.success) {
@@ -78,16 +81,29 @@ const NotificationsDropdown = () => {
     } catch (error) {
       console.error('❌ Error fetching notifications:', error);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
+      isFetchingRef.current = false;
     }
   };
 
   useEffect(() => {
     fetchNotifications();
     
-    // Refresh notifications every 30 seconds
-    const interval = setInterval(fetchNotifications, 30000);
+    // Faster refresh so new notifications appear sooner.
+    const interval = setInterval(() => fetchNotifications(true), 10000);
     return () => clearInterval(interval);
+  }, []);
+
+  useEffect(() => {
+    if (isOpen) {
+      fetchNotifications();
+    }
+  }, [isOpen]);
+
+  useEffect(() => {
+    const handleWindowFocus = () => fetchNotifications(true);
+    window.addEventListener('focus', handleWindowFocus);
+    return () => window.removeEventListener('focus', handleWindowFocus);
   }, []);
 
   const markAsRead = async (id) => {
@@ -124,8 +140,8 @@ const NotificationsDropdown = () => {
     const colors = {
       blue: 'text-blue-400 bg-blue-500/20',
       green: 'text-green-400 bg-green-500/20',
-      purple: 'text-purple-400 bg-purple-500/20',
-      orange: 'text-orange-400 bg-orange-500/20',
+      purple: 'text-blue-400 bg-blue-500/20',
+      orange: 'text-amber-300 bg-amber-500/20',
       red: 'text-red-400 bg-red-500/20',
       yellow: 'text-yellow-400 bg-yellow-500/20'
     };
@@ -149,11 +165,11 @@ const NotificationsDropdown = () => {
       {/* Bell Icon Button */}
       <button
         onClick={() => setIsOpen(!isOpen)}
-        className="relative p-2 rounded-lg hover:bg-white/10 transition-colors"
+        className="relative p-2 rounded-lg hover:bg-gray-100 transition-colors"
       >
-        <Bell size={20} className="text-white" />
+        <Bell size={20} className="text-gray-700" />
         {unreadCount > 0 && (
-          <span className="absolute top-1 right-1 w-5 h-5 bg-orange-500 rounded-full flex items-center justify-center text-white text-xs font-bold">
+          <span className="absolute top-1 right-1 w-5 h-5 bg-amber-500 rounded-full flex items-center justify-center text-slate-900 text-xs font-bold">
             {unreadCount}
           </span>
         )}
@@ -163,16 +179,16 @@ const NotificationsDropdown = () => {
       {isOpen && (
         <>
           {/* Dropdown */}
-          <div className="absolute right-0 mt-2 w-96 bg-purple-900/95 backdrop-blur-lg rounded-lg shadow-2xl border border-white/10 z-[9999] max-h-[600px] flex flex-col">
+          <div className="absolute right-0 mt-2 w-96 bg-white rounded-lg shadow-xl border border-gray-200 z-[9999] max-h-[600px] flex flex-col">
             {/* Header */}
-            <div className="p-4 border-b border-white/10 flex items-center justify-between">
+            <div className="p-4 border-b border-gray-200 flex items-center justify-between">
               <div>
-                <h3 className="text-white font-bold text-lg">Notifications</h3>
-                <p className="text-white/50 text-xs">{unreadCount} unread</p>
+                <h3 className="text-gray-800 font-bold text-lg">Notifications</h3>
+                <p className="text-gray-500 text-xs">{unreadCount} unread</p>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="text-white/70 hover:text-white transition-colors"
+                className="text-gray-500 hover:text-gray-700 transition-colors"
               >
                 <X size={20} />
               </button>
@@ -180,17 +196,17 @@ const NotificationsDropdown = () => {
 
             {/* Actions */}
             {notifications.length > 0 && (
-              <div className="px-4 py-2 border-b border-white/10 flex gap-2">
+              <div className="px-4 py-2 border-b border-gray-200 flex gap-2">
                 <button
                   onClick={markAllAsRead}
-                  className="text-xs text-orange-400 hover:text-orange-300 font-medium"
+                  className="text-xs text-blue-700 hover:text-blue-800 font-medium"
                 >
                   Mark all as read
                 </button>
-                <span className="text-white/30">•</span>
+                <span className="text-gray-400">•</span>
                 <button
                   onClick={clearAll}
-                  className="text-xs text-white/50 hover:text-white/70 font-medium"
+                  className="text-xs text-gray-500 hover:text-gray-700 font-medium"
                 >
                   Clear all
                 </button>
@@ -201,19 +217,19 @@ const NotificationsDropdown = () => {
             <div className="overflow-y-auto flex-1">
               {loading && (
                 <div className="p-8 text-center">
-                  <Bell size={48} className="mx-auto text-white/20 mb-3 animate-pulse" />
-                  <p className="text-white/50 text-sm">Loading...</p>
+                  <Bell size={48} className="mx-auto text-gray-300 mb-3 animate-pulse" />
+                  <p className="text-gray-500 text-sm">Loading...</p>
                 </div>
               )}
               
               {!loading && notifications.length === 0 ? (
                 <div className="p-8 text-center">
-                  <Bell size={48} className="mx-auto text-white/20 mb-3" />
-                  <p className="text-white/50 text-sm">No notifications</p>
-                  <p className="text-white/30 text-xs mt-1">You're all caught up!</p>
+                  <Bell size={48} className="mx-auto text-gray-300 mb-3" />
+                  <p className="text-gray-500 text-sm">No notifications</p>
+                  <p className="text-gray-400 text-xs mt-1">You're all caught up!</p>
                 </div>
               ) : (
-                <div className="divide-y divide-white/5">
+                <div className="divide-y divide-gray-100">
                   {notifications.map((notif) => {
                     const Icon = getNotificationIcon(notif.type);
                     const color = getNotificationColor(notif.type);
@@ -221,8 +237,8 @@ const NotificationsDropdown = () => {
                       <div
                         key={notif.id}
                         onClick={() => !notif.is_read && markAsRead(notif.id)}
-                        className={`p-4 hover:bg-white/5 transition-colors cursor-pointer ${
-                          !notif.is_read ? 'bg-white/5' : ''
+                        className={`p-4 hover:bg-gray-50 transition-colors cursor-pointer ${
+                          !notif.is_read ? 'bg-blue-50/40' : ''
                         }`}
                       >
                         <div className="flex gap-3">
@@ -234,13 +250,13 @@ const NotificationsDropdown = () => {
                           {/* Content */}
                           <div className="flex-1 min-w-0">
                             <div className="flex items-start justify-between gap-2">
-                              <h4 className="text-white font-medium text-sm">{notif.title}</h4>
+                              <h4 className="text-gray-800 font-medium text-sm">{notif.title}</h4>
                               {!notif.is_read && (
-                                <div className="w-2 h-2 bg-orange-500 rounded-full flex-shrink-0 mt-1" />
+                                <div className="w-2 h-2 bg-amber-400 rounded-full flex-shrink-0 mt-1" />
                               )}
                             </div>
-                            <p className="text-white/70 text-sm mt-1">{notif.message}</p>
-                            <p className="text-white/40 text-xs mt-2">{formatTime(notif.created_at)}</p>
+                            <p className="text-gray-700 text-sm mt-1">{notif.message}</p>
+                            <p className="text-gray-500 text-xs mt-2">{formatTime(notif.created_at)}</p>
                           </div>
                         </div>
                       </div>
@@ -252,14 +268,14 @@ const NotificationsDropdown = () => {
 
             {/* Footer */}
             {notifications.length > 0 && (
-              <div className="p-3 border-t border-white/10 text-center">
+              <div className="p-3 border-t border-gray-200 text-center">
                 <button 
                   onClick={async () => {
                     await fetchNotifications();
                     setIsOpen(false);
                   }}
                   disabled={loading}
-                  className="text-orange-400 hover:text-orange-300 text-sm font-medium disabled:opacity-50"
+                  className="text-blue-700 hover:text-blue-800 text-sm font-medium disabled:opacity-50"
                 >
                   {loading ? 'Refreshing...' : 'Refresh Notifications'}
                 </button>

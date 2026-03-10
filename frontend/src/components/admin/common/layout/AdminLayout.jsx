@@ -4,7 +4,7 @@ import Navbar from './Navbar';
 
 const AdminLayout = () => {
   return (
-    <div className="min-h-screen bg-gradient-fixly flex">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-white flex">
       {/* Sidebar */}
       <Sidebar />
 
