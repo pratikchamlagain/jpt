@@ -8,6 +8,7 @@ import {
   MessageCircle,
   Settings
 } from 'lucide-react';
+import BrandLogo from '../../../common/BrandLogo';
 
 const Sidebar = () => {
   const navigation = [
@@ -53,8 +54,8 @@ const Sidebar = () => {
       {/* Logo */}
       <div className="p-6 border-b border-gray-200">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-            <span className="text-white text-2xl">🔧</span>
+          <div className="w-10 h-10 rounded-lg overflow-hidden border border-gray-200">
+            <BrandLogo showText={false} imageClassName="w-full h-full" />
           </div>
           <div>
             <h1 className="text-gray-800 font-bold text-xl">Fixly</h1>

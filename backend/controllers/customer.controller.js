@@ -103,7 +103,7 @@ const getMyBookings = async (req, res) => {
         {
           model: User,
           as: 'technician',
-          attributes: ['id', 'name', 'phone', 'profile_image', 'rating'],
+          attributes: ['id', 'name', 'phone', 'profile_image', 'address'],
           required: false,
         },
       ],

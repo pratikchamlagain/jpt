@@ -1,4 +1,5 @@
 import React from 'react';
+import BrandLogo from '../common/BrandLogo';
 
 const Footer = () => {
   return (
@@ -10,7 +11,9 @@ const Footer = () => {
           
           {/* Brand */}
           <div>
-            <h3 className="text-3xl font-bold text-amber-400 mb-4">Fixly</h3>
+            <div className="mb-4 inline-flex items-center gap-2">
+              <BrandLogo imageClassName="w-10 h-10" textClassName="text-3xl font-bold text-amber-400" />
+            </div>
             <p className="text-gray-400">
               Nepal's trusted home service platform connecting you with verified professionals.
             </p>

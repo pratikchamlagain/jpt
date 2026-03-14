@@ -593,7 +593,6 @@ exports.getBookingById = async (req, res) => {
 exports.updateBookingStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const adminId = req.user.id;
     
     const booking = await Booking.findByPk(req.params.id, {
       include: [
@@ -609,16 +608,18 @@ exports.updateBookingStatus = async (req, res) => {
       });
     }
 
-    const oldStatus = booking.status;
-    await booking.update({ status });
+    const normalizeStatus = (s) => String(s || '').toLowerCase().replace('_', '-').trim();
+    const normalizedStatus = normalizeStatus(status);
+    const oldStatus = normalizeStatus(booking.status);
+    await booking.update({ status: normalizedStatus });
 
     // Send notifications based on status change
-    if (status === 'completed' && oldStatus !== 'completed') {
-      await NotificationService.jobCompleted(adminId, booking.id, booking.technician?.name || 'Technician');
-    } else if ((status === 'in-progress' || status === 'in_progress') && oldStatus !== 'in-progress') {
-      await NotificationService.jobInProgress(adminId, booking.id, booking.technician?.name || 'Technician');
-    } else if (status === 'cancelled' && oldStatus !== 'cancelled') {
-      await NotificationService.jobCancelled(adminId, booking.id, 'Admin cancelled job');
+    if (normalizedStatus === 'completed' && oldStatus !== 'completed') {
+      await NotificationService.jobCompleted(booking.customer_id, booking.id, booking.technician?.name || 'Technician');
+    } else if (normalizedStatus === 'in-progress' && oldStatus !== 'in-progress') {
+      await NotificationService.jobInProgress(booking.customer_id, booking.id, booking.technician?.name || 'Technician');
+    } else if (normalizedStatus === 'cancelled' && oldStatus !== 'cancelled') {
+      await NotificationService.jobCancelled(booking.customer_id, booking.id, 'Admin cancelled job');
     }
 
     res.json({

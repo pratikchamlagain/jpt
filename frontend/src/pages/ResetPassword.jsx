@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { authAPI } from '../services/api';
+import BrandLogo from '../components/common/BrandLogo';
 
 const ResetPassword = () => {
   const navigate = useNavigate();
@@ -63,8 +64,7 @@ const ResetPassword = () => {
       <div className="glass-card w-full max-w-md p-8 space-y-6">
         <div className="text-center">
           <div className="flex items-center justify-center gap-2 mb-2">
-            <span className="text-orange-500 text-3xl">🔧</span>
-            <h1 className="text-3xl font-bold text-white">Fixly</h1>
+            <BrandLogo imageClassName="w-10 h-10" textClassName="text-3xl font-bold text-white" />
           </div>
           <h2 className="text-2xl font-semibold text-white mt-6">Reset Password</h2>
         </div>

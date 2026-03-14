@@ -47,6 +47,8 @@ const formatTime = (createdAt) => {
 };
 
 const NotificationsDropdown = () => {
+  const FAST_POLL_MS = 3000;
+  const SLOW_POLL_MS = 10000;
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -87,9 +89,28 @@ const NotificationsDropdown = () => {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) return;
+
+    const getPollDelay = () => (document.visibilityState === 'visible' ? FAST_POLL_MS : SLOW_POLL_MS);
+
     fetchNotifications();
-    const interval = setInterval(() => fetchNotifications(true), 10000);
-    return () => clearInterval(interval);
+    let interval = setInterval(() => fetchNotifications(true), getPollDelay());
+
+    const handleVisibilityChange = () => {
+      fetchNotifications(true);
+      clearInterval(interval);
+      interval = setInterval(() => fetchNotifications(true), getPollDelay());
+    };
+
+    const handleOnline = () => fetchNotifications(true);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+    };
   }, []);
 
   useEffect(() => {

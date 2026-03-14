@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { authAPI } from '../services/api';
 import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
+import BrandLogo from '../components/common/BrandLogo';
 
 const getRoleHome = (role) => {
   if (role === 'admin') return '/admin/dashboard';
@@ -60,8 +61,7 @@ const Login = () => {
           {/* Logo */}
           <div className="text-center mb-8">
             <Link to="/" className="inline-flex items-center gap-2">
-              <span className="text-3xl">🔧</span>
-              <span className="text-3xl font-bold text-blue-600">Fixly</span>
+              <BrandLogo imageClassName="w-10 h-10" textClassName="text-3xl font-bold text-blue-600" />
             </Link>
             <h2 className="text-2xl font-bold text-gray-800 mt-4">Welcome back</h2>
             <p className="text-gray-500 text-sm mt-1">Login to access your account</p>
