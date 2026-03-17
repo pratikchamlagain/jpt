@@ -3,7 +3,6 @@ import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-hot-toast';
 import { authAPI } from '../services/api';
 import { Eye, EyeOff, User, Mail, Phone, Lock } from 'lucide-react';
-import BrandLogo from '../components/common/BrandLogo';
 
 const Register = () => {
   const navigate = useNavigate();
@@ -73,7 +72,8 @@ const Register = () => {
           {/* Logo */}
           <div className="text-center mb-8">
             <Link to="/" className="inline-flex items-center gap-2">
-              <BrandLogo imageClassName="w-10 h-10" textClassName="text-3xl font-bold text-blue-600" />
+              <span className="text-3xl">🔧</span>
+              <span className="text-3xl font-bold text-blue-600">Fixly</span>
             </Link>
             <h2 className="text-2xl font-bold text-gray-800 mt-4">Create your account</h2>
             <p className="text-gray-500 text-sm mt-1">Join thousands of satisfied customers</p>

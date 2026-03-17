@@ -4,7 +4,6 @@ import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings } from 'lucide-r
 import { toast } from 'react-hot-toast';
 import NotificationsDropdown from '../../pages/customer/NotificationsDropdown';
 import { getImageUrl } from '../../utils/imageHelper';
-import BrandLogo from '../common/BrandLogo';
 
 const Navbar = () => {
   const location = useLocation();
@@ -61,7 +60,8 @@ const Navbar = () => {
       <div className="container mx-auto px-4 py-3 flex justify-between items-center">
         {/* Logo */}
         <Link to="/" className="flex items-center gap-2">
-          <BrandLogo imageClassName="w-9 h-9" textClassName="text-2xl font-bold text-blue-600" />
+  <        img src="/fixly logo.jpeg" alt="Fixly" className="w-9 h-9 object-contain rounded-lg" />
+           <span className="text-2xl font-bold text-blue-600">Fixly</span>
         </Link>
 
         {/* Desktop Nav Links */}
