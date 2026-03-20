@@ -1,5 +1,6 @@
 import React from 'react';
-import businessImg from '../../assets/business.jpeg';
+import { Phone, Mail, MapPin, Clock } from 'lucide-react';
+import contactImg from '../../assets/contact.jpg';
 
 const Contact = () => {
   const handleSubmit = (e) => {
@@ -28,7 +29,7 @@ const Contact = () => {
           max-w-6xl
           mx-auto
         "
-        style={{ backgroundImage: `url(${businessImg})` }}
+        style={{ backgroundImage: `url(${contactImg})` }}
       >
         <h1 className="text-4xl md:text-5xl font-extrabold text-white mb-2 drop-shadow-lg">Get In Touch</h1>
         <p className="text-lg font-semibold text-white drop-shadow-md">We're here to help with any questions</p>
@@ -44,25 +45,37 @@ const Contact = () => {
             
             <div className="space-y-6">
               <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="text-xl font-bold text-blue-600 mb-2">📞 Phone</h3>
+                <div className="flex items-center gap-3 mb-2">
+                  <Phone className="w-6 h-6 text-blue-600" />
+                  <h3 className="text-xl font-bold text-blue-600">Phone</h3>
+                </div>
                 <p className="text-gray-700">+977 1 4567890</p>
                 <p className="text-gray-600 text-sm">Available 24/7</p>
               </div>
 
               <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="text-xl font-bold text-blue-600 mb-2">📧 Email</h3>
+                <div className="flex items-center gap-3 mb-2">
+                  <Mail className="w-6 h-6 text-blue-600" />
+                  <h3 className="text-xl font-bold text-blue-600">Email</h3>
+                </div>
                 <p className="text-gray-700">info@fixly.com</p>
                 <p className="text-gray-700">support@fixly.com</p>
               </div>
 
               <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="text-xl font-bold text-blue-600 mb-2">📍 Location</h3>
+                <div className="flex items-center gap-3 mb-2">
+                  <MapPin className="w-6 h-6 text-blue-600" />
+                  <h3 className="text-xl font-bold text-blue-600">Location</h3>
+                </div>
                 <p className="text-gray-700">Kathmandu, Nepal</p>
                 <p className="text-gray-600 text-sm">Serving all of Nepal</p>
               </div>
 
               <div className="bg-white p-6 rounded-lg shadow">
-                <h3 className="text-xl font-bold text-blue-600 mb-2">🕐 Hours</h3>
+                 <div className="flex items-center gap-3 mb-2">
+                  <Clock className="w-6 h-6 text-blue-600" />
+                  <h3 className="text-xl font-bold text-blue-600">Hours</h3>
+                </div>
                 <p className="text-gray-700">Open 24/7</p>
                 <p className="text-gray-600 text-sm">Emergency services always available</p>
               </div>

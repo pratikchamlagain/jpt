@@ -1,5 +1,5 @@
 import { useNavigate } from 'react-router-dom';
-import { Home, ArrowLeft } from 'lucide-react';
+import { Home, ArrowLeft, Wrench } from 'lucide-react';
 
 const NotFound = () => {
   const navigate = useNavigate();
@@ -8,8 +8,8 @@ const NotFound = () => {
     <div className="min-h-screen bg-gradient-fixly flex items-center justify-center p-4">
       <div className="glass-card max-w-md w-full p-8 text-center space-y-6">
         {/* 404 Icon */}
-        <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center">
-          <span className="text-6xl">🔧</span>
+        <div className="w-24 h-24 mx-auto rounded-full bg-gradient-to-br from-orange-500 to-pink-500 flex items-center justify-center shadow-lg">
+          <Wrench className="w-12 h-12 text-white" />
         </div>
 
         {/* Error Message */}

@@ -4,8 +4,8 @@ import {
   useLocation, useNavigate,
 } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
+import { Wrench } from 'lucide-react';
 
-import Landing from './pages/customer/Landing.jsx';
 import Home from './pages/customer/Home.jsx';
 import Services from './pages/customer/Services.jsx';
 import MyBookings from './pages/customer/MyBookings.jsx';
@@ -38,7 +38,7 @@ const getStoredUser = () => {
 const getRoleHome = (role) => {
   if (role === 'admin') return '/admin/dashboard';
   if (role === 'technician') return '/technician/dashboard';
-  return '/home';
+  return '/';
 };
 
 const useAuth = () => {
@@ -77,11 +77,11 @@ const useAuth = () => {
   return { ...auth, logout, refreshAuth: () => setAuth(readAuth()) };
 };
 
-// / → Landing for visitors, redirect to dashboard if already logged in
+// RootRoute is removed as the path "/" is now handled inside PublicLayout
 const RootRoute = ({ auth }) => {
   const liveUser = getStoredUser() || auth?.user;
   if (liveUser?.role) return <Navigate to={getRoleHome(liveUser.role)} replace />;
-  return <Landing />;
+  return <Navigate to="/" replace />;
 };
 
 const CustomerOrPublicRoute = ({ children, auth }) => {
@@ -101,7 +101,9 @@ const TechnicianPlaceholder = () => {
   return (
     <div className="min-h-screen bg-gradient-fixly flex items-center justify-center p-6">
       <div className="glass-card w-full max-w-xl p-10 text-center border border-white/20">
-        <div className="text-5xl mb-4">🛠️</div>
+        <div className="flex justify-center mb-4">
+          <Wrench className="w-16 h-16 text-white" />
+        </div>
         <h1 className="text-4xl font-bold text-white mb-3">Technician Dashboard</h1>
         <p className="text-white/80 text-lg mb-2">Coming soon</p>
         <p className="text-white/60 mb-8">Being prepared by Nikshan.</p>
@@ -159,11 +161,14 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<RootRoute auth={auth} />} />
+        {/* Route path="/" element={<RootRoute auth={auth} />} /> */}
+
+        {/* Redirect /home to / */}
+        <Route path="/home" element={<Navigate to="/" replace />} />
 
         {/* Customer pages — with Navbar + Footer */}
         <Route element={<PublicLayout onServiceClick={handleServiceClick} />}>
-          <Route path="/home" element={
+          <Route path="/" element={
             <CustomerOrPublicRoute auth={auth}>
               <Home onServiceClick={handleServiceClick} />
             </CustomerOrPublicRoute>

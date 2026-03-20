@@ -49,7 +49,7 @@ const Navbar = () => {
       : 'text-gray-700 hover:text-blue-600';
 
   const navLinks = [
-    { to: '/home', label: 'Home' },
+    { to: '/', label: 'Home' },
     { to: '/services', label: 'Services' },
     { to: '/my-bookings', label: 'My Bookings' },
     { to: '/contact', label: 'Contact' },

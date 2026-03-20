@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "//dev-note": "Dev server is fixed to http://localhost:5173. predev frees stale PID on 5173; --strictPort fails loudly if still unavailable.",
-    "predev": "powershell -NoProfile -ExecutionPolicy Bypass -Command \"$p=(Get-NetTCPConnection -LocalPort 5173 -State Listen -ErrorAction SilentlyContinue | Select-Object -ExpandProperty OwningProcess -Unique); if ($p) { $p | ForEach-Object { Stop-Process -Id $_ -Force -ErrorAction SilentlyContinue } }; exit 0\"",
     "dev": "vite --port 5173 --strictPort",
     "build": "vite build",
     "lint": "eslint .",
