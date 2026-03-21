@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom';
+import { Link, NavLink } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Briefcase, 
@@ -52,15 +52,15 @@ const Sidebar = () => {
     <div className="w-64 bg-white border-r border-gray-200 h-screen sticky top-0 flex flex-col">
       {/* Logo */}
       <div className="p-6 border-b border-gray-200">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-            <span className="text-white text-2xl">🔧</span>
+        <Link to="/admin/dashboard" className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-lg overflow-hidden border border-gray-200">
+            <img src="/fixly-logo.jpeg" alt="Fixly" className="w-full h-full object-contain" />
           </div>
           <div>
             <h1 className="text-gray-800 font-bold text-xl">Fixly</h1>
             <p className="text-gray-700 text-sm font-medium">Admin Dashboard</p>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Navigation */}

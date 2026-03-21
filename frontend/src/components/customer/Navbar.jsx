@@ -55,12 +55,14 @@ const Navbar = () => {
     { to: '/contact', label: 'Contact' },
   ];
 
+  const logoTarget = user?.role === 'customer' ? '/home' : '/';
+
   return (
     <nav className="bg-white shadow-md fixed w-full top-0 left-0 z-50">
       <div className="container mx-auto px-4 py-3 flex justify-between items-center">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2">
-          <span className="text-2xl">🔧</span>
+        <Link to={logoTarget} className="flex items-center gap-2">
+          <img src="/fixly-logo.jpeg" alt="Fixly" className="w-9 h-9 object-contain rounded-lg" />
           <span className="text-2xl font-bold text-blue-600">Fixly</span>
         </Link>
 

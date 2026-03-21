@@ -68,7 +68,7 @@ export const customerAPI = {
 
   // Notifications
   getNotifications: (limit = 20) =>
-    api.get('/customer/notifications', { params: { limit } }),
+    api.get('/customer/notifications', { params: { limit, t: Date.now() } }),
   markNotificationRead: (id) => api.put(`/customer/notifications/${id}/read`),
   markAllNotificationsRead: () => api.put('/customer/notifications/read-all'),
 };
