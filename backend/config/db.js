@@ -1,12 +1,12 @@
-const mongoose = require("mongoose");
+const { sequelize, syncAndSeed } = require("../models");
 
 const connectDB = async () => {
   try {
-    const conn = await mongoose.connect(process.env.MONGO_URI);
-    console.log(`✅ MongoDB Connected: ${conn.connection.host}`);
+    await sequelize.authenticate();
+    await syncAndSeed();
+    console.log("✅ PostgreSQL connected");
   } catch (err) {
-    console.error("❌ MongoDB connection error:", err.message);
-    // process.exit(1); // Keep server running even if DB fails
+    console.error("❌ PostgreSQL connection error:", err.message);
   }
 };
 

@@ -1,9 +1,28 @@
-const { jobs, notifications } = require("./mockData");
+const { randomUUID } = require("crypto");
+const { Op } = require("sequelize");
+const { Job, Notification, User } = require("../models");
+
+const withCustomer = async (job) => {
+  const customer = await User.findByPk(job.customer);
+  return {
+    ...job.toJSON(),
+    customer: customer
+      ? {
+          _id: customer._id,
+          name: customer.name,
+          phone: customer.phone,
+          avatar: customer.avatar,
+          address: customer.address,
+        }
+      : null,
+  };
+};
 
 // GET /api/jobs/available  — pending jobs for technician to browse
 exports.getAvailableJobs = async (req, res, next) => {
   try {
-    const available = jobs.filter(j => j.status === "pending");
+    const rows = await Job.findAll({ where: { status: "pending" }, order: [["createdAt", "DESC"]] });
+    const available = await Promise.all(rows.map(withCustomer));
     res.json({ success: true, data: available });
   } catch (err) { next(err); }
 };
@@ -11,10 +30,11 @@ exports.getAvailableJobs = async (req, res, next) => {
 // GET /api/jobs/my  — jobs assigned to this technician
 exports.getMyJobs = async (req, res, next) => {
   try {
-    const myJobs = jobs.filter(j => 
-      j.technician === req.user._id && 
-      (j.status === "accepted" || j.status === "in_progress")
-    );
+    const rows = await Job.findAll({
+      where: { technician: req.user._id, status: { [Op.in]: ["accepted", "in_progress"] } },
+      order: [["createdAt", "DESC"]],
+    });
+    const myJobs = await Promise.all(rows.map(withCustomer));
     res.json({ success: true, data: myJobs });
   } catch (err) { next(err); }
 };
@@ -22,9 +42,11 @@ exports.getMyJobs = async (req, res, next) => {
 // GET /api/jobs/completed  — completed jobs history
 exports.getCompletedJobs = async (req, res, next) => {
   try {
-    const completed = jobs.filter(j => 
-       j.technician === req.user._id && j.status === "completed"
-    );
+    const rows = await Job.findAll({
+      where: { technician: req.user._id, status: "completed" },
+      order: [["completedAt", "DESC"]],
+    });
+    const completed = await Promise.all(rows.map(withCustomer));
     res.json({ success: true, data: completed });
   } catch (err) { next(err); }
 };
@@ -32,11 +54,11 @@ exports.getCompletedJobs = async (req, res, next) => {
 // GET /api/jobs/earnings  — earnings logic (mocked)
 exports.getEarnings = async (req, res, next) => {
   try {
-     const completedJobs = jobs.filter(j => j.technician === req.user._id && j.status === "completed");
+     const completedJobs = await Job.findAll({ where: { technician: req.user._id, status: "completed" } });
      
      const byMonth = {};
      completedJobs.forEach((j) => {
-       const d = new Date(j.completedAt || j.createdAt || new Date()); 
+       const d = new Date(j.completedAt || j.createdAt || new Date());
        // Fallback to createdAt or now if completedAt missing in mock
        
        const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -65,40 +87,42 @@ exports.getEarnings = async (req, res, next) => {
 // POST /api/jobs/:id/accept
 exports.acceptJob = async (req, res, next) => {
   try {
-    const job = jobs.find(j => j._id === req.params.id);
+    const job = await Job.findByPk(req.params.id);
     if (!job) return res.status(404).json({ success: false, message: "Job not found" });
     
-    // In memory update
     job.technician = req.user._id;
     job.status     = "accepted";
-    job.acceptedAt = new Date().toISOString();
+    job.acceptedAt = new Date();
+    await job.save();
 
-    // notify customer (mock)
-    notifications.push({
-      _id: `notif_${Date.now()}`,
-      recipient: job.customer._id,
+    await Notification.create({
+      _id: `notif_${randomUUID()}`,
+      recipient: job.customer,
       title: "Job Accepted",
       message: `${req.user.name} accepted your job request`,
+      type: "job_accepted",
       read: false,
-      createdAt: new Date().toISOString()
     });
 
-    res.json({ success: true, data: job });
+    res.json({ success: true, data: await withCustomer(job) });
   } catch (err) { next(err); }
 };
 
 // POST /api/jobs/:id/decline
 exports.declineJob = async (req, res, next) => {
-    // Just a placeholder for decline logic
-    res.json({ success: true, message: "Job declined" });
+  res.json({ success: true, message: "Job declined" });
 };
 
 // POST /api/jobs/:id/complete
 exports.completeJob = async (req, res, next) => {
-    const job = jobs.find(j => j._id === req.params.id);
-    if(job) {
-        job.status = "completed";
-        job.completedAt = new Date().toISOString();
-    }
-    res.json({ success: true, data: job });
+  try {
+    const job = await Job.findByPk(req.params.id);
+    if (!job) return res.status(404).json({ success: false, message: "Job not found" });
+    job.status = "completed";
+    job.completedAt = new Date();
+    await job.save();
+    res.json({ success: true, data: await withCustomer(job) });
+  } catch (err) {
+    next(err);
+  }
 };

@@ -1,6 +1,6 @@
 # Fixly – Full-Stack Technician App
 
-**React + Tailwind CSS frontend · Node.js/Express backend · MongoDB · Socket.io real-time chat**
+**React + Tailwind CSS frontend · Node.js/Express backend · PostgreSQL (Sequelize) · Socket.io real-time chat**
 
 ---
 
@@ -11,12 +11,9 @@ fixly/
 ├── backend/
 │   ├── server.js                   # Express + Socket.io entry point
 │   ├── .env.example                # Copy to .env and fill in values
-│   ├── config/db.js                # MongoDB connection
+│   ├── config/db.js                # PostgreSQL connection + sync/seed
 │   ├── models/
-│   │   ├── User.js                 # Technician/customer accounts (bcrypt)
-│   │   ├── Job.js                  # Full job lifecycle model
-│   │   ├── Message.js              # Chat messages with readBy[]
-│   │   └── Notification.js         # Per-user push notifications
+│   │   └── index.js                # Sequelize models (User/Job/Message/Notification)
 │   ├── middleware/
 │   │   ├── auth.js                 # JWT protect + requireRole guard
 │   │   └── errorHandler.js
@@ -80,9 +77,26 @@ fixly/
 ```bash
 cd backend
 cp .env.example .env
-# Fill in MONGO_URI and JWT_SECRET in .env
+# Fill in DB_HOST, DB_PORT, DB_NAME, DB_USER, DB_PASSWORD and JWT_SECRET in .env
 npm install
 npm run dev        # starts on http://localhost:5000
+```
+
+PostgreSQL quick setup (Windows + psql):
+
+```bash
+# From project root
+psql -U postgres -f backend/sql/init_postgres.sql
+```
+
+Suggested backend .env values for this setup:
+
+```env
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=fixly
+DB_USER=fixly_user
+DB_PASSWORD=fixly_password
 ```
 
 ### 2. Frontend
@@ -90,7 +104,7 @@ npm run dev        # starts on http://localhost:5000
 ```bash
 cd frontend
 npm install
-npm start          # starts on http://localhost:3000
+npm run dev        # starts on http://localhost:3000
 ```
 
 ### 3. Both at once (root)

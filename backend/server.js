@@ -13,7 +13,7 @@ const chatRoutes         = require("./routes/chat");
 const notifRoutes        = require("./routes/notifications");
 
 // ── Connect DB ────────────────────────────────────────────────────────────
-// connectDB(); // Disable DB connection for mock mode to prevent crash
+connectDB();
 
 const app    = express();
 const server = http.createServer(app);

@@ -1,6 +1,4 @@
 import { createContext, useContext, useState, useCallback } from "react";
-import { authAPI } from "../services/api";
-import { connectSocket, disconnectSocket } from "../services/socket";
 
 const AuthContext = createContext(null);
 
@@ -17,14 +15,12 @@ const DEMO_USER = {
 };
 
 export function AuthProvider({ children }) {
-  // ── MOCK LOGIN STATE: ALWAYS LOGGED IN ────────────────────────────────
   const [user, setUser] = useState(DEMO_USER);
   
   const [loading, setLoading] = useState(false);
   const [error,   setError]   = useState("");
 
   const login = useCallback(async (email, password) => {
-    // No-op or just simulate success
     setLoading(true);
     await new Promise(r => setTimeout(r, 500));
     setUser(DEMO_USER);
@@ -33,7 +29,6 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
-    // Do nothing or maybe show a toast
     console.log("Logout clicked (disabled in demo mode)");
   }, []);
 
