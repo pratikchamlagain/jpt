@@ -21,9 +21,17 @@ exports.getDashboard = async (req, res) => {
 			Booking.count({ where: { technician_id: technicianId, status: 'completed' } }),
 			Payment.sum('technician_amount', {
 				where: {
-					technician_id: technicianId,
-					status: { [Op.in]: ['pending', 'processing'] },
+					status: 'pending',
 				},
+				include: [
+					{
+						model: Booking,
+						as: 'booking',
+						attributes: [],
+						where: { technician_id: technicianId },
+						required: true,
+					},
+				],
 			}),
 		]);
 
@@ -96,6 +104,99 @@ exports.getCompletedJobs = async (req, res) => {
 	}
 };
 
+exports.getEarnings = async (req, res) => {
+	try {
+		const technicianId = req.user.id;
+		const completed = await Booking.findAll({
+			where: {
+				technician_id: technicianId,
+				status: 'completed',
+			},
+			attributes: ['updated_at', 'total_amount'],
+			order: [['updated_at', 'DESC']],
+		});
+
+		const monthlyMap = new Map();
+		let total = 0;
+
+		for (const row of completed) {
+			const earned = Number(row.total_amount || 0) * 0.95;
+			total += earned;
+			const date = new Date(row.updated_at || new Date());
+			const year = date.getFullYear();
+			const month = date.toLocaleString('default', { month: 'short' });
+			const key = `${year}-${month}`;
+
+			if (!monthlyMap.has(key)) {
+				monthlyMap.set(key, { year, month, amount: 0 });
+			}
+			monthlyMap.get(key).amount += earned;
+		}
+
+		const monthly = Array.from(monthlyMap.values())
+			.map((item) => ({ ...item, amount: Number(item.amount.toFixed(2)) }))
+			.sort((a, b) => (a.year === b.year ? 0 : a.year - b.year));
+
+		return res.json({
+			success: true,
+			data: {
+				total: Number(total.toFixed(2)),
+				monthly,
+			},
+		});
+	} catch (error) {
+		console.error('Technician earnings error:', error);
+		return res.status(500).json({ success: false, message: 'Server error' });
+	}
+};
+
+exports.getNotifications = async (req, res) => {
+	try {
+		const limit = Number(req.query.limit || 20);
+		const notifications = await Notification.findAll({
+			where: { user_id: req.user.id },
+			order: [['created_at', 'DESC']],
+			limit,
+		});
+		return res.json({ success: true, data: notifications });
+	} catch (error) {
+		console.error('Technician notifications error:', error);
+		return res.status(500).json({ success: false, message: 'Server error' });
+	}
+};
+
+exports.markNotificationRead = async (req, res) => {
+	try {
+		const notification = await Notification.findOne({
+			where: { id: req.params.id, user_id: req.user.id },
+		});
+
+		if (!notification) {
+			return res.status(404).json({ success: false, message: 'Notification not found' });
+		}
+
+		notification.is_read = true;
+		await notification.save();
+		return res.json({ success: true, data: notification });
+	} catch (error) {
+		console.error('Technician mark notification read error:', error);
+		return res.status(500).json({ success: false, message: 'Server error' });
+	}
+};
+
+exports.markAllNotificationsRead = async (req, res) => {
+	try {
+		await Notification.update(
+			{ is_read: true },
+			{ where: { user_id: req.user.id, is_read: false } }
+		);
+		return res.json({ success: true, message: 'All notifications marked as read' });
+	} catch (error) {
+		console.error('Technician mark all notifications error:', error);
+		return res.status(500).json({ success: false, message: 'Server error' });
+	}
+};
+
 exports.acceptJob = async (req, res) => {
 	try {
 		const booking = await Booking.findByPk(req.params.id);
@@ -140,6 +241,20 @@ exports.acceptJob = async (req, res) => {
 			is_read: false,
 		});
 
+		const io = req.app.get('io');
+		if (io) {
+			io.to(`user_${booking.customer_id}`).emit('notification:new', {
+				type: 'technician_assigned',
+				title: 'Technician Assigned',
+				message: 'A technician has accepted your booking.',
+			});
+			io.to('role_admin').emit('notification:new', {
+				type: 'job_accepted',
+				title: 'Job Accepted',
+				message: `Booking #${booking.id} was accepted by technician #${req.user.id}.`,
+			});
+		}
+
 		const updated = await Booking.findByPk(booking.id, { include: bookingInclude });
 		return res.json({ success: true, data: updated });
 	} catch (error) {
@@ -176,6 +291,15 @@ exports.startJob = async (req, res) => {
 			is_read: false,
 		});
 
+		const io = req.app.get('io');
+		if (io) {
+			io.to(`user_${booking.customer_id}`).emit('notification:new', {
+				type: 'technician_on_the_way',
+				title: 'Technician On The Way',
+				message: 'Your technician has started working on your booking.',
+			});
+		}
+
 		return res.json({ success: true, message: 'Job started successfully' });
 	} catch (error) {
 		console.error('Technician start booking error:', error);
@@ -210,6 +334,20 @@ exports.completeJob = async (req, res) => {
 			color: 'green',
 			is_read: false,
 		});
+
+		const io = req.app.get('io');
+		if (io) {
+			io.to(`user_${booking.customer_id}`).emit('notification:new', {
+				type: 'job_completed',
+				title: 'Job Completed',
+				message: 'Your technician marked the booking as completed.',
+			});
+			io.to('role_admin').emit('notification:new', {
+				type: 'job_completed',
+				title: 'Job Completed',
+				message: `Booking #${booking.id} was marked completed by technician #${req.user.id}.`,
+			});
+		}
 
 		return res.json({ success: true, message: 'Job completed successfully' });
 	} catch (error) {

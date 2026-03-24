@@ -1,9 +1,10 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { customerAPI } from '../../services/api';
+import { customerAPI, messagesAPI } from '../../services/api';
 import { toast } from 'react-hot-toast';
 import { getImageUrl } from '../../utils/imageHelper';
 import BookingModal from '../../components/customer/BookingModal';
+import { getSocket, joinConversation } from '../../services/socket';
 import {
   MapPin, Calendar, Clock, Phone, User, MessageCircle,
   XCircle, RefreshCw, AlertCircle, Search, RotateCcw,
@@ -168,7 +169,7 @@ const CancelBookingModal = ({ isOpen, isClosing, onClose, onConfirm, loading }) 
 );
  
 // ─── Booking Card ─────────────────────────────────────────────────────────────
-const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick }) => {
+const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMessageClick }) => {
   const normalizedStatus = normalizeStatus(booking.status);
   const showTech  = ['accepted','in-progress','completed'].includes(normalizedStatus);
   const canCancel = ['pending','accepted'].includes(normalizedStatus);
@@ -253,7 +254,7 @@ const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick }) =>
                 )}
               </div>
               <button
-                onClick={() => toast('Messaging feature coming soon!', { icon: '💬' })}
+                onClick={() => onMessageClick(booking)}
                 className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-semibold flex-shrink-0"
               >
                 <MessageCircle size={16} /> Message
@@ -306,6 +307,12 @@ const MyBookings = () => {
   const [cancelModalClosing, setCancelModalClosing] = useState(false);
   const [rebookService, setRebookService] = useState(null);
   const [isRebookOpen, setIsRebookOpen]   = useState(false);
+  const [chatOpen, setChatOpen]           = useState(false);
+  const [chatLoading, setChatLoading]     = useState(false);
+  const [chatSending, setChatSending]     = useState(false);
+  const [chatText, setChatText]           = useState('');
+  const [chatConversation, setChatConversation] = useState(null);
+  const [chatMessages, setChatMessages]   = useState([]);
  
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -348,6 +355,59 @@ const MyBookings = () => {
     setRebookService(booking.service);
     setIsRebookOpen(true);
   };
+
+  const openChat = async (booking) => {
+    try {
+      setChatLoading(true);
+      setChatOpen(true);
+      setChatText('');
+      const convRes = await messagesAPI.getConversations();
+      const conversation = (convRes.data?.data || []).find((item) => item.booking_id === booking.id);
+      if (!conversation) {
+        toast('Chat will be available after technician assignment.', { icon: '💬' });
+        setChatOpen(false);
+        return;
+      }
+      setChatConversation(conversation);
+      const msgRes = await messagesAPI.getConversationMessages(conversation.id);
+      setChatMessages(msgRes.data?.data?.messages || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to open chat');
+      setChatOpen(false);
+    } finally {
+      setChatLoading(false);
+    }
+  };
+
+  const sendChatMessage = async () => {
+    if (!chatConversation?.id || !chatText.trim()) return;
+    try {
+      setChatSending(true);
+      await messagesAPI.sendMessage(chatConversation.id, chatText.trim());
+      setChatText('');
+      const msgRes = await messagesAPI.getConversationMessages(chatConversation.id);
+      setChatMessages(msgRes.data?.data?.messages || []);
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send message');
+    } finally {
+      setChatSending(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!chatConversation?.id || !chatOpen) return;
+    joinConversation(chatConversation.id);
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onMessage = (payload) => {
+      if (payload.conversation_id !== chatConversation.id) return;
+      setChatMessages((prev) => [...prev, payload]);
+    };
+
+    socket.on('chat:message', onMessage);
+    return () => socket.off('chat:message', onMessage);
+  }, [chatConversation?.id, chatOpen]);
  
   const filteredBookings = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
@@ -421,7 +481,7 @@ const MyBookings = () => {
         {!loading && filteredBookings.length > 0 && (
           <div className="space-y-5">
             {filteredBookings.map((b) => (
-              <BookingCard key={b.id} booking={b} cancellingId={cancellingId} onCancelClick={openCancelModal} onRebookClick={handleRebook} />
+              <BookingCard key={b.id} booking={b} cancellingId={cancellingId} onCancelClick={openCancelModal} onRebookClick={handleRebook} onMessageClick={openChat} />
             ))}
           </div>
         )}
@@ -429,6 +489,50 @@ const MyBookings = () => {
  
       <CancelBookingModal isOpen={Boolean(cancelTarget)} isClosing={cancelModalClosing} onClose={closeCancelModal} onConfirm={confirmCancel} loading={cancellingId === cancelTarget?.id} />
       <BookingModal isOpen={isRebookOpen} service={rebookService} onClose={() => setIsRebookOpen(false)} onSuccess={() => { setIsRebookOpen(false); fetchBookings(); }} />
+
+      <div className={`fixed inset-0 z-[80] ${chatOpen ? '' : 'pointer-events-none'}`}>
+        <div className={`absolute inset-0 bg-black/40 transition-opacity ${chatOpen ? 'opacity-100' : 'opacity-0'}`} onClick={() => setChatOpen(false)} />
+        <div className={`absolute right-0 top-0 h-full w-full max-w-lg bg-white shadow-xl transition-transform ${chatOpen ? 'translate-x-0' : 'translate-x-full'}`}>
+          <div className="p-4 border-b border-gray-200">
+            <h3 className="text-lg font-bold text-blue-700">Booking Chat</h3>
+            <p className="text-sm text-gray-500">{chatConversation ? `Booking #${chatConversation.booking_id}` : 'Loading...'}</p>
+          </div>
+          <div className="h-[calc(100%-8rem)] overflow-y-auto p-4 space-y-3">
+            {chatLoading ? <p className="text-gray-600">Loading chat...</p> : null}
+            {!chatLoading && chatMessages.length === 0 ? <p className="text-gray-600">No messages yet.</p> : null}
+            {chatMessages.map((msg) => {
+              const currentUserId = Number(JSON.parse(localStorage.getItem('user') || '{}').id || 0);
+              const mine = msg.sender_id === currentUserId;
+              return (
+                <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                  <div className={`max-w-[80%] rounded-lg px-3 py-2 border ${mine ? 'bg-blue-600 text-white border-blue-600' : 'bg-gray-100 text-gray-800 border-gray-200'}`}>
+                    <p className="text-sm">{msg.message}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="p-3 border-t border-gray-200 flex gap-2">
+            <input
+              value={chatText}
+              onChange={(e) => setChatText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') sendChatMessage();
+              }}
+              placeholder="Type message..."
+              className="flex-1 border border-gray-300 rounded-lg px-3 py-2"
+            />
+            <button
+              type="button"
+              onClick={sendChatMessage}
+              disabled={chatSending || !chatText.trim()}
+              className="bg-blue-600 text-white px-4 rounded-lg disabled:opacity-60"
+            >
+              Send
+            </button>
+          </div>
+        </div>
+      </div>
     </div>
   );
 };

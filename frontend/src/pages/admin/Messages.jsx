@@ -2,6 +2,7 @@
 import { MessageCircle, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { messagesAPI } from '../../services/api';
+import { getSocket, joinConversation } from '../../services/socket';
 
 const toDateLabel = (value) => {
   if (!value) return '';
@@ -63,6 +64,26 @@ const Messages = () => {
 
   useEffect(() => {
     loadMessages(selectedConversationId);
+  }, [selectedConversationId]);
+
+  useEffect(() => {
+    if (!selectedConversationId) return;
+    joinConversation(selectedConversationId);
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onMessage = (payload) => {
+      if (payload.conversation_id !== selectedConversationId) return;
+      setMessages((prev) => [...prev, payload]);
+      setConversations((prev) => prev.map((item) => (
+        item.id === selectedConversationId
+          ? { ...item, last_message: payload }
+          : item
+      )));
+    };
+
+    socket.on('chat:message', onMessage);
+    return () => socket.off('chat:message', onMessage);
   }, [selectedConversationId]);
 
   const handleSendReply = async () => {

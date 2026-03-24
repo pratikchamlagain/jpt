@@ -69,6 +69,20 @@ const createBooking = async (req, res) => {
       is_read: false,
     });
 
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`user_${customerId}`).emit('notification:new', {
+          type: 'booking_confirmed',
+          title: 'Booking Confirmed',
+          message: `Your booking for ${service.name} on ${booking_date} has been confirmed. We are assigning a technician.`,
+        });
+        io.to('role_admin').emit('notification:new', {
+          type: 'job_created',
+          title: 'New Booking Request',
+          message: `A new ${service.name} booking was created by customer #${customerId}.`,
+        });
+      }
+
     // Return booking with service info
     const fullBooking = await Booking.findByPk(booking.id, {
       include: [
@@ -168,6 +182,22 @@ const cancelBooking = async (req, res) => {
       });
     }
 
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`user_${customerId}`).emit('notification:new', {
+        type: 'booking_cancelled',
+        title: 'Booking Cancelled',
+        message: `Your booking for ${booking.service?.name} has been cancelled.`,
+      });
+      if (booking.technician_id) {
+        io.to(`user_${booking.technician_id}`).emit('notification:new', {
+          type: 'job_cancelled',
+          title: 'Job Cancelled',
+          message: `The booking for ${booking.service?.name} has been cancelled by the customer.`,
+        });
+      }
+    }
+
     return res.json({
       success: true,
       message: 'Booking cancelled successfully',
@@ -182,7 +212,7 @@ const cancelBooking = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { name, phone, address } = req.body;
+    const { email, phone } = req.body;
 
     const user = await User.findByPk(userId);
     if (!user) {
@@ -190,9 +220,15 @@ const updateProfile = async (req, res) => {
     }
 
     const updates = {};
-    if (name && name.trim()) updates.name = name.trim();
+    if (email && email.trim()) updates.email = email.trim().toLowerCase();
     if (phone && phone.trim()) updates.phone = phone.trim();
-    if (address !== undefined) updates.address = address.trim();
+
+    if (updates.email && updates.email !== user.email) {
+      const existing = await User.findOne({ where: { email: updates.email } });
+      if (existing && existing.id !== user.id) {
+        return res.status(409).json({ success: false, message: 'Email already in use' });
+      }
+    }
 
     // Handle profile image upload
     if (req.file) {

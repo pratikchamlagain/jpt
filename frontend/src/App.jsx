@@ -29,6 +29,7 @@ import TechnicianDashboard from './pages/technician/Dashboard.jsx';
 import Navbar from './components/customer/Navbar.jsx';
 import Footer from './components/customer/Footer.jsx';
 import BookingModal from './components/customer/BookingModal.jsx';
+import { connectSocket, disconnectSocket } from './services/socket';
 
 const getStoredUser = () => {
   try { return JSON.parse(localStorage.getItem('user') || 'null'); }
@@ -132,6 +133,15 @@ function App() {
   };
 
   const modalService = useMemo(() => selectedService || null, [selectedService]);
+
+  useEffect(() => {
+    if (auth?.token) {
+      connectSocket(auth.token);
+    } else {
+      disconnectSocket();
+    }
+    return () => disconnectSocket();
+  }, [auth?.token]);
 
   return (
     <BrowserRouter>

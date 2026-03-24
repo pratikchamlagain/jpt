@@ -144,6 +144,23 @@ exports.sendConversationMessage = async (req, res) => {
     conversation.last_message_at = new Date();
     await conversation.save();
 
+    const io = req.app.get('io');
+    if (io) {
+      const payload = serializeMessage(created);
+      io.to(`conversation_${conversationId}`).emit('chat:message', payload);
+
+      const recipientIds = [conversation.customer_id, conversation.technician_id]
+        .filter((id) => id && id !== req.user.id);
+      recipientIds.forEach((id) => {
+        io.to(`user_${id}`).emit('notification:new', {
+          type: 'message',
+          title: 'New Message',
+          message: 'You have received a new message.',
+          conversation_id: conversationId,
+        });
+      });
+    }
+
     return res.status(201).json({ success: true, data: serializeMessage(created) });
   } catch (error) {
     console.error('Send conversation message error:', error);

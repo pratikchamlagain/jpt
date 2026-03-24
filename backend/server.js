@@ -1,14 +1,19 @@
 // backend/server.js
 require('dotenv').config();
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 const path = require('path');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('./models');
 const bcrypt = require('bcryptjs');
 const { User, Service } = require('./models');
+const { initSocket } = require('./socket');
 
 const app = express();
+const server = http.createServer(app);
+const io = initSocket(server);
+app.set('io', io);
 const PORT = process.env.PORT || 5000;
 
 // ────────────────────────────────────────────────
@@ -220,7 +225,7 @@ sequelize.sync({ alter: process.env.DB_SYNC_ALTER === 'true' })
     console.log('✅ Database synced successfully');
     await ensureUsersSchema();
     await autoSetup();
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`🚀 Server running on http://localhost:${PORT}`);
       console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`🗄️  Database: ${process.env.DB_NAME || 'connected'}`);

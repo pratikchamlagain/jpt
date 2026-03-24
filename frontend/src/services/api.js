@@ -121,11 +121,15 @@ export const technicianAPI = {
   getAvailableJobs: () => api.get('/technician/jobs/available'),
   getMyJobs: () => api.get('/technician/jobs/my'),
   getCompletedJobs: () => api.get('/technician/jobs/completed'),
+  getEarnings: () => api.get('/technician/earnings'),
   acceptJob: (id) => api.post(`/technician/jobs/${id}/accept`),
   startJob: (id) => api.post(`/technician/jobs/${id}/start`),
   completeJob: (id) => api.post(`/technician/jobs/${id}/complete`),
   getProfile: () => api.get('/technician/profile'),
   updateProfile: (data) => api.put('/technician/profile', data),
+  getNotifications: (limit = 20) => api.get('/technician/notifications', { params: { limit } }),
+  markNotificationRead: (id) => api.put(`/technician/notifications/${id}/read`),
+  markAllNotificationsRead: () => api.put('/technician/notifications/read-all'),
 };
 
 export const messagesAPI = {
