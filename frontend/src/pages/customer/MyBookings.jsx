@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { customerAPI, messagesAPI } from '../../services/api';
+import { customerAPI, messagesAPI, paymentAPI } from '../../services/api';
 import { toast } from 'react-hot-toast';
 import { getImageUrl } from '../../utils/imageHelper';
 import BookingModal from '../../components/customer/BookingModal';
@@ -167,13 +167,75 @@ const CancelBookingModal = ({ isOpen, isClosing, onClose, onConfirm, loading }) 
     </div>
   </div>
 );
+
+const PaymentModal = ({ isOpen, booking, method, onMethodChange, onClose, onConfirm, loading }) => {
+  if (!isOpen || !booking) return null;
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40" onClick={onClose} />
+      <div className="relative w-full max-w-md rounded-2xl bg-white border border-gray-200 p-6 shadow-2xl">
+        <h3 className="text-xl font-bold text-blue-700">Pay for Booking #{booking.id}</h3>
+        <p className="text-gray-600 mt-1 text-sm">Choose payment method and continue to secure gateway.</p>
+
+        <div className="mt-4 bg-blue-50 border border-blue-100 rounded-xl p-3">
+          <p className="text-sm text-gray-700"><strong>Service:</strong> {booking.service?.name || 'Service'}</p>
+          <p className="text-sm text-gray-700"><strong>Amount:</strong> NPR {Number(booking.total_amount || booking.payment?.amount || 0).toLocaleString()}</p>
+        </div>
+
+        <div className="mt-4 space-y-2">
+          <label className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer ${method === 'esewa' ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>
+            <input
+              type="radio"
+              name="paymentMethod"
+              value="esewa"
+              checked={method === 'esewa'}
+              onChange={() => onMethodChange('esewa')}
+            />
+            <span className="font-semibold text-gray-700">eSewa</span>
+          </label>
+          <label className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer ${method === 'khalti' ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>
+            <input
+              type="radio"
+              name="paymentMethod"
+              value="khalti"
+              checked={method === 'khalti'}
+              onChange={() => onMethodChange('khalti')}
+            />
+            <span className="font-semibold text-gray-700">Khalti</span>
+          </label>
+        </div>
+
+        <div className="mt-5 flex gap-3">
+          <button
+            type="button"
+            onClick={onConfirm}
+            disabled={loading}
+            className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white py-2.5 rounded-lg font-semibold transition"
+          >
+            {loading ? 'Redirecting...' : 'Proceed to Pay'}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-lg font-semibold transition"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
  
 // ─── Booking Card ─────────────────────────────────────────────────────────────
-const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMessageClick }) => {
+const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMessageClick, onPayClick }) => {
   const normalizedStatus = normalizeStatus(booking.status);
   const showTech  = ['accepted','in-progress','completed'].includes(normalizedStatus);
   const canCancel = ['pending','accepted'].includes(normalizedStatus);
   const canRebook = ['completed','cancelled'].includes(normalizedStatus);
+  const paymentStatus = booking.payment?.status;
+  const hasPaid = paymentStatus === 'completed';
  
   return (
     <div className="bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition">
@@ -287,6 +349,20 @@ const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMe
               <RotateCcw size={16} /> Rebook
             </button>
           )}
+          {normalizedStatus === 'completed' && !hasPaid && (
+            <button
+              type="button"
+              onClick={() => onPayClick(booking)}
+              className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 px-4 py-2 rounded-lg transition font-semibold text-sm"
+            >
+              Pay Now
+            </button>
+          )}
+          {normalizedStatus === 'completed' && hasPaid && (
+            <span className="inline-flex items-center gap-2 px-3 py-2 rounded-lg border border-green-200 bg-green-50 text-green-700 text-sm font-semibold">
+              Payment Completed ({booking.payment?.payment_method || 'online'})
+            </span>
+          )}
         </div>
       </div>
     </div>
@@ -313,6 +389,9 @@ const MyBookings = () => {
   const [chatText, setChatText]           = useState('');
   const [chatConversation, setChatConversation] = useState(null);
   const [chatMessages, setChatMessages]   = useState([]);
+  const [paymentTarget, setPaymentTarget] = useState(null);
+  const [paymentMethod, setPaymentMethod] = useState('esewa');
+  const [paymentLoading, setPaymentLoading] = useState(false);
  
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -354,6 +433,61 @@ const MyBookings = () => {
     if (!booking?.service?.id) { toast.error('Service details are missing.'); return; }
     setRebookService(booking.service);
     setIsRebookOpen(true);
+  };
+
+  const openPaymentModal = (booking) => {
+    setPaymentTarget(booking);
+    setPaymentMethod('esewa');
+  };
+
+  const closePaymentModal = () => {
+    if (paymentLoading) return;
+    setPaymentTarget(null);
+  };
+
+  const submitEsewaForm = (paymentUrl, payload) => {
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = paymentUrl;
+    Object.entries(payload).forEach(([key, value]) => {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = key;
+      input.value = value;
+      form.appendChild(input);
+    });
+    document.body.appendChild(form);
+    form.submit();
+  };
+
+  const handlePaymentProceed = async () => {
+    if (!paymentTarget?.id) return;
+
+    try {
+      setPaymentLoading(true);
+      await paymentAPI.prepareBookingPayment(paymentTarget.id);
+
+      if (paymentMethod === 'esewa') {
+        const response = await paymentAPI.initiateEsewa(paymentTarget.id);
+        const paymentUrl = response.data?.data?.paymentUrl;
+        const payload = response.data?.data?.payload;
+        if (!paymentUrl || !payload) {
+          throw new Error('Invalid eSewa initiate response');
+        }
+        submitEsewaForm(paymentUrl, payload);
+        return;
+      }
+
+      const response = await paymentAPI.initiateKhalti(paymentTarget.id);
+      const paymentUrl = response.data?.data?.paymentUrl;
+      if (!paymentUrl) {
+        throw new Error('Invalid Khalti initiate response');
+      }
+      window.location.href = paymentUrl;
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to start payment');
+      setPaymentLoading(false);
+    }
   };
 
   const openChat = async (booking) => {
@@ -481,13 +615,30 @@ const MyBookings = () => {
         {!loading && filteredBookings.length > 0 && (
           <div className="space-y-5">
             {filteredBookings.map((b) => (
-              <BookingCard key={b.id} booking={b} cancellingId={cancellingId} onCancelClick={openCancelModal} onRebookClick={handleRebook} onMessageClick={openChat} />
+              <BookingCard
+                key={b.id}
+                booking={b}
+                cancellingId={cancellingId}
+                onCancelClick={openCancelModal}
+                onRebookClick={handleRebook}
+                onMessageClick={openChat}
+                onPayClick={openPaymentModal}
+              />
             ))}
           </div>
         )}
       </div>
  
       <CancelBookingModal isOpen={Boolean(cancelTarget)} isClosing={cancelModalClosing} onClose={closeCancelModal} onConfirm={confirmCancel} loading={cancellingId === cancelTarget?.id} />
+      <PaymentModal
+        isOpen={Boolean(paymentTarget)}
+        booking={paymentTarget}
+        method={paymentMethod}
+        onMethodChange={setPaymentMethod}
+        onClose={closePaymentModal}
+        onConfirm={handlePaymentProceed}
+        loading={paymentLoading}
+      />
       <BookingModal isOpen={isRebookOpen} service={rebookService} onClose={() => setIsRebookOpen(false)} onSuccess={() => { setIsRebookOpen(false); fetchBookings(); }} />
 
       <div className={`fixed inset-0 z-[80] ${chatOpen ? '' : 'pointer-events-none'}`}>

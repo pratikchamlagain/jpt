@@ -20,8 +20,8 @@ const Payment = sequelize.define('Payment', {
     allowNull: false
   },
   payment_method: {
-    type: DataTypes.ENUM('khalti', 'cash'),
-    allowNull: false
+    type: DataTypes.ENUM('esewa', 'khalti', 'cash'),
+    allowNull: true
   },
   platform_fee: {
     type: DataTypes.DECIMAL(10, 2),

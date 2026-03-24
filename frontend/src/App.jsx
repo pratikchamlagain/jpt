@@ -10,6 +10,9 @@ import Services from './pages/customer/Services.jsx';
 import MyBookings from './pages/customer/MyBookings.jsx';
 import Contact from './pages/customer/Contact.jsx';
 import Profile from './pages/customer/Profile.jsx';
+import PaymentSuccess from './pages/customer/PaymentSuccess.jsx';
+import PaymentFailure from './pages/customer/PaymentFailure.jsx';
+import PaymentHistory from './pages/customer/PaymentHistory.jsx';
 
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
@@ -23,6 +26,7 @@ import AllTechnicians from './pages/admin/AllTeachnicians.jsx';
 import HireTechnician from './pages/admin/HireTechnician.jsx';
 import Messages from './pages/admin/Messages.jsx';
 import Revenue from './pages/admin/Revenue.jsx';
+import Payments from './pages/admin/Payments.jsx';
 import Settings from './pages/admin/Settings.jsx';
 import TechnicianDashboard from './pages/technician/Dashboard.jsx';
 
@@ -178,6 +182,21 @@ function App() {
               <Profile />
             </CustomerProtectedRoute>
           } />
+          <Route path="/payment-history" element={
+            <CustomerProtectedRoute auth={auth}>
+              <PaymentHistory />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/payment/success" element={
+            <CustomerProtectedRoute auth={auth}>
+              <PaymentSuccess />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/payment/failure" element={
+            <CustomerProtectedRoute auth={auth}>
+              <PaymentFailure />
+            </CustomerProtectedRoute>
+          } />
         </Route>
 
         {/* Auth */}
@@ -199,6 +218,7 @@ function App() {
           <Route path="hire" element={<HireTechnician />} />
           <Route path="messages" element={<Messages />} />
           <Route path="revenue" element={<Revenue />} />
+          <Route path="payments" element={<Payments />} />
           <Route path="settings" element={<Settings />} />
         </Route>
 

@@ -57,6 +57,7 @@ export const customerAPI = {
     return api.post('/customer/bookings', data, config);
   },
   getMyBookings: () => api.get('/customer/bookings'),
+  getMyPaymentHistory: () => api.get('/customer/payments'),
   cancelBooking: (id) => api.put(`/customer/bookings/${id}/cancel`),
 
   // Profile
@@ -111,6 +112,7 @@ export const adminAPI = {
   deleteService: (id) => api.delete(`/admin/services/${id}`),
   getRevenueStats: () => api.get('/admin/revenue'),
   getMonthlyRevenue: () => api.get('/admin/revenue/monthly'),
+  getPaymentHistory: (params) => api.get('/admin/payments', { params }),
   getAllReviews: () => api.get('/admin/reviews'),
   deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
 };
@@ -136,6 +138,15 @@ export const messagesAPI = {
   getConversations: () => api.get('/messages/conversations'),
   getConversationMessages: (id) => api.get(`/messages/conversations/${id}/messages`),
   sendMessage: (id, message) => api.post(`/messages/conversations/${id}/messages`, { message }),
+};
+
+export const paymentAPI = {
+  getPaymentForBooking: (bookingId) => api.get(`/payments/booking/${bookingId}`),
+  prepareBookingPayment: (bookingId) => api.post(`/payments/booking/${bookingId}/prepare`),
+  initiateEsewa: (bookingId) => api.post('/payments/esewa/initiate', { bookingId }),
+  verifyEsewa: (payload) => api.post('/payments/esewa/verify', payload),
+  initiateKhalti: (bookingId) => api.post('/payments/khalti/initiate', { bookingId }),
+  verifyKhalti: (payload) => api.post('/payments/khalti/verify', payload),
 };
 
 export default api;

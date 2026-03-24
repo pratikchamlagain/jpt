@@ -32,6 +32,11 @@ const Sidebar = () => {
       icon: DollarSign,
     },
     {
+      name: 'Payments',
+      path: '/admin/payments',
+      icon: DollarSign,
+    },
+    {
       name: 'Hire New Technician',
       path: '/admin/hire',
       icon: UserPlus,

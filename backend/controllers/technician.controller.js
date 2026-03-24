@@ -325,6 +325,22 @@ exports.completeJob = async (req, res) => {
 		booking.status = 'completed';
 		await booking.save();
 
+		const existingPayment = await Payment.findOne({ where: { booking_id: booking.id } });
+		if (!existingPayment) {
+			const totalAmount = Number(booking.total_amount || 0);
+			const platformFee = Number((totalAmount * 0.05).toFixed(2));
+			const technicianAmount = Number((totalAmount - platformFee).toFixed(2));
+
+			await Payment.create({
+				booking_id: booking.id,
+				amount: totalAmount,
+				platform_fee: platformFee,
+				technician_amount: technicianAmount,
+				status: 'pending',
+				payment_method: 'cash',
+			});
+		}
+
 		await Notification.create({
 			user_id: booking.customer_id,
 			type: 'job_completed',

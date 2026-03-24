@@ -923,6 +923,61 @@ exports.getMonthlyRevenue = async (req, res) => {
   }
 };
 
+// @desc    Get payment history
+// @route   GET /api/admin/payments
+exports.getPaymentHistory = async (req, res) => {
+  try {
+    const { status, method, page = 1, limit = 20 } = req.query;
+    const whereClause = {};
+
+    if (status) whereClause.status = status;
+    if (method) whereClause.payment_method = method;
+
+    const pageNumber = Number.parseInt(page, 10) || 1;
+    const pageSize = Number.parseInt(limit, 10) || 20;
+    const offset = (pageNumber - 1) * pageSize;
+
+    const { count, rows } = await Payment.findAndCountAll({
+      where: whereClause,
+      limit: pageSize,
+      offset,
+      order: [['created_at', 'DESC']],
+      include: [
+        {
+          model: Booking,
+          as: 'booking',
+          attributes: ['id', 'booking_date', 'booking_time', 'status', 'total_amount'],
+          include: [
+            { model: Service, as: 'service', attributes: ['id', 'name', 'icon'] },
+            { model: User, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] },
+            { model: User, as: 'technician', attributes: ['id', 'name', 'email', 'phone'], required: false },
+          ],
+        },
+      ],
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        payments: rows,
+        pagination: {
+          total: count,
+          page: pageNumber,
+          limit: pageSize,
+          totalPages: Math.ceil(count / pageSize),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Get payment history error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching payment history',
+      error: error.message,
+    });
+  }
+};
+
 // ────────────────────────────────────────────────
 // REVIEWS MANAGEMENT
 // ────────────────────────────────────────────────

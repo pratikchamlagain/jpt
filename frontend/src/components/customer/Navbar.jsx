@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings } from 'lucide-react';
+import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings, DollarSign } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import NotificationsDropdown from '../../pages/customer/NotificationsDropdown';
 import { getImageUrl } from '../../utils/imageHelper';
@@ -52,6 +52,7 @@ const Navbar = () => {
     { to: '/', label: 'Home' },
     { to: '/services', label: 'Services' },
     { to: '/my-bookings', label: 'My Bookings' },
+    ...(user?.role === 'customer' ? [{ to: '/payment-history', label: 'Payments' }] : []),
     { to: '/contact', label: 'Contact' },
   ];
 
@@ -130,6 +131,15 @@ const Navbar = () => {
 
                     {/* My Profile */}
                     <Link
+                      to="/payment-history"
+                      onClick={() => setShowDropdown(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                    >
+                      <DollarSign size={16} />
+                      Payment History
+                    </Link>
+
+                    <Link
                       to="/profile"
                       onClick={() => setShowDropdown(false)}
                       className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
@@ -198,6 +208,13 @@ const Navbar = () => {
                 <p className="text-gray-600 text-sm mb-3">
                   Logged in as <strong>{user.name}</strong>
                 </p>
+                <Link
+                  to="/payment-history"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2 text-gray-700 font-medium"
+                >
+                  Payment History
+                </Link>
                 <Link
                   to="/profile"
                   onClick={() => setMobileOpen(false)}

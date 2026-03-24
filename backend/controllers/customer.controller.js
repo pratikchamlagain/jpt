@@ -1,4 +1,4 @@
-const { User, Service, Booking, Notification } = require('../models');
+const { User, Service, Booking, Notification, Payment } = require('../models');
 const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
@@ -106,11 +106,47 @@ const getMyBookings = async (req, res) => {
   try {
     const customerId = req.user.id;
 
+  const getMyPaymentHistory = async (req, res) => {
+    try {
+      const customerId = req.user.id;
+
+      const payments = await Payment.findAll({
+        include: [
+          {
+            model: Booking,
+            as: 'booking',
+            where: { customer_id: customerId },
+            attributes: ['id', 'booking_date', 'booking_time', 'status', 'location'],
+            include: [
+              {
+                model: Service,
+                as: 'service',
+                attributes: ['id', 'name', 'icon'],
+              },
+              {
+                model: User,
+                as: 'technician',
+                attributes: ['id', 'name', 'phone'],
+                required: false,
+              },
+            ],
+          },
+        ],
+        order: [['created_at', 'DESC']],
+      });
+
+      return res.json({ success: true, data: payments });
+    } catch (error) {
+      console.error('Get customer payment history error:', error);
+      return res.status(500).json({ success: false, message: 'Server error' });
+    }
+  };
     const bookings = await Booking.findAll({
       where: { customer_id: customerId },
       include: [
         {
           model: Service,
+    getMyPaymentHistory,
           as: 'service',
           attributes: ['id', 'name', 'icon', 'base_price'],
         },
@@ -118,6 +154,12 @@ const getMyBookings = async (req, res) => {
           model: User,
           as: 'technician',
           attributes: ['id', 'name', 'phone', 'profile_image', 'address'],
+          required: false,
+        },
+        {
+          model: Payment,
+          as: 'payment',
+          attributes: ['id', 'amount', 'status', 'payment_method', 'platform_fee', 'technician_amount', 'transaction_id'],
           required: false,
         },
       ],
