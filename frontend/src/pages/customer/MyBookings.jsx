@@ -8,6 +8,7 @@ import { getSocket, joinConversation } from '../../services/socket';
 import {
   MapPin, Calendar, Clock, Phone, User, MessageCircle,
   XCircle, RefreshCw, AlertCircle, Search, RotateCcw,
+  Wallet, ShieldCheck, CreditCard,
 } from 'lucide-react';
  
 const statusConfig = {
@@ -143,24 +144,28 @@ const formatTime = (t) => {
 const CancelBookingModal = ({ isOpen, isClosing, onClose, onConfirm, loading }) => (
   <div className={`fixed inset-0 z-[70] flex items-center justify-center p-4 transition-opacity duration-200 ${isOpen && !isClosing ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}>
     <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-    <div className={`relative w-full max-w-md rounded-2xl bg-white border border-gray-200 p-6 shadow-2xl transition-all duration-200 ${isOpen && !isClosing ? 'scale-100 translate-y-0' : 'scale-95 translate-y-2'}`}>
-      <div className="flex items-center gap-3 mb-3">
+    <div className={`relative w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl transition-all duration-200 ${isOpen && !isClosing ? 'scale-100 translate-y-0' : 'scale-95 translate-y-2'}`}>
+      <div className="mb-3 flex items-center gap-3">
         <div className="w-10 h-10 rounded-full bg-red-100 flex items-center justify-center flex-shrink-0">
           <XCircle size={20} className="text-red-600" />
         </div>
         <div>
-          <h3 className="text-xl font-bold text-gray-800">Cancel Booking?</h3>
-          <p className="text-gray-500 text-sm">This action cannot be undone.</p>
+          <h3 className="text-lg font-bold text-gray-800">Cancel Booking?</h3>
+          <p className="text-gray-500 text-xs">This action cannot be undone.</p>
         </div>
       </div>
-      <p className="text-gray-600 mb-6">Are you sure you want to cancel this booking?</p>
+      <p className="text-sm text-gray-600 mb-4">Are you sure you want to cancel this booking?</p>
+      <div className="mb-4 inline-flex items-center gap-1.5 rounded-xl border border-red-100 bg-red-50 px-3 py-2 text-xs font-medium text-red-700">
+        <ShieldCheck size={14} />
+        This booking will move to cancelled history.
+      </div>
       <div className="flex gap-3">
         <button type="button" onClick={onConfirm} disabled={loading}
-          className="flex-1 bg-red-600 hover:bg-red-700 disabled:bg-red-400 text-white py-2.5 rounded-lg font-semibold transition">
+          className="flex-1 rounded-lg bg-red-600 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 disabled:bg-red-400">
           {loading ? 'Cancelling...' : 'Yes, Cancel'}
         </button>
         <button type="button" onClick={onClose}
-          className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-lg font-semibold transition">
+          className="flex-1 rounded-lg bg-gray-100 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-200">
           No, Keep It
         </button>
       </div>
@@ -174,16 +179,28 @@ const PaymentModal = ({ isOpen, booking, method, onMethodChange, onClose, onConf
   return (
     <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative w-full max-w-md rounded-2xl bg-white border border-gray-200 p-6 shadow-2xl">
-        <h3 className="text-xl font-bold text-blue-700">Pay for Booking #{booking.id}</h3>
-        <p className="text-gray-600 mt-1 text-sm">Choose payment method and continue to secure gateway.</p>
+      <div className="relative w-full max-w-md rounded-2xl border border-gray-200 bg-white p-5 shadow-2xl">
+        <h3 className="text-lg font-bold text-blue-700">Pay for Booking #{booking.id}</h3>
+        <p className="mt-1 text-xs text-gray-600">Choose payment method and continue to secure gateway.</p>
 
-        <div className="mt-4 bg-blue-50 border border-blue-100 rounded-xl p-3">
-          <p className="text-sm text-gray-700"><strong>Service:</strong> {booking.service?.name || 'Service'}</p>
-          <p className="text-sm text-gray-700"><strong>Amount:</strong> NPR {Number(booking.total_amount || booking.payment?.amount || 0).toLocaleString()}</p>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="rounded-xl border border-blue-100 bg-blue-50 p-3">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-blue-700">
+              <CreditCard size={13} />
+              Service
+            </p>
+            <p className="mt-1 text-sm font-semibold text-gray-800">{booking.service?.name || 'Service'}</p>
+          </div>
+          <div className="rounded-xl border border-green-100 bg-green-50 p-3">
+            <p className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wide text-green-700">
+              <Wallet size={13} />
+              Amount
+            </p>
+            <p className="mt-1 text-sm font-semibold text-gray-800">NPR {Number(booking.total_amount || booking.payment?.amount || 0).toLocaleString()}</p>
+          </div>
         </div>
 
-        <div className="mt-4 space-y-2">
+        <div className="mt-3 space-y-2">
           <label className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer ${method === 'esewa' ? 'border-blue-400 bg-blue-50' : 'border-gray-200 bg-white'}`}>
             <input
               type="radio"
@@ -206,19 +223,24 @@ const PaymentModal = ({ isOpen, booking, method, onMethodChange, onClose, onConf
           </label>
         </div>
 
-        <div className="mt-5 flex gap-3">
+        <div className="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-blue-100 bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700">
+          <ShieldCheck size={13} />
+          Payment is processed on secure provider page.
+        </div>
+
+        <div className="mt-4 flex gap-3">
           <button
             type="button"
             onClick={onConfirm}
             disabled={loading}
-            className="flex-1 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-400 text-white py-2.5 rounded-lg font-semibold transition"
+            className="flex-1 rounded-lg bg-blue-600 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:bg-blue-400"
           >
             {loading ? 'Redirecting...' : 'Proceed to Pay'}
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="flex-1 bg-gray-100 hover:bg-gray-200 text-gray-700 py-2.5 rounded-lg font-semibold transition"
+            className="flex-1 rounded-lg bg-gray-100 py-2.5 text-sm font-semibold text-gray-700 transition hover:bg-gray-200"
           >
             Cancel
           </button>

@@ -104,6 +104,24 @@ exports.getCompletedJobs = async (req, res) => {
 	}
 };
 
+exports.getClosedJobs = async (req, res) => {
+	try {
+		const jobs = await Booking.findAll({
+			where: {
+				technician_id: req.user.id,
+				status: { [Op.in]: ['cancelled'] },
+			},
+			include: bookingInclude,
+			order: [['updated_at', 'DESC']],
+		});
+
+		return res.json({ success: true, data: jobs });
+	} catch (error) {
+		console.error('Get technician closed jobs error:', error);
+		return res.status(500).json({ success: false, message: 'Server error' });
+	}
+};
+
 exports.getEarnings = async (req, res) => {
 	try {
 		const technicianId = req.user.id;

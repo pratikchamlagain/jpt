@@ -16,6 +16,7 @@ router.get('/dashboard', technicianController.getDashboard);
 router.get('/jobs/available', technicianController.getAvailableJobs);
 router.get('/jobs/my', technicianController.getMyJobs);
 router.get('/jobs/completed', technicianController.getCompletedJobs);
+router.get('/jobs/closed', technicianController.getClosedJobs);
 router.get('/earnings', technicianController.getEarnings);
 router.post('/jobs/:id/accept', technicianController.acceptJob);
 router.post('/jobs/:id/start', technicianController.startJob);

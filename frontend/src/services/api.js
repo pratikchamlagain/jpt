@@ -123,6 +123,7 @@ export const technicianAPI = {
   getAvailableJobs: () => api.get('/technician/jobs/available'),
   getMyJobs: () => api.get('/technician/jobs/my'),
   getCompletedJobs: () => api.get('/technician/jobs/completed'),
+  getClosedJobs: () => api.get('/technician/jobs/closed'),
   getEarnings: () => api.get('/technician/earnings'),
   acceptJob: (id) => api.post(`/technician/jobs/${id}/accept`),
   startJob: (id) => api.post(`/technician/jobs/${id}/start`),
