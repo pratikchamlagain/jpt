@@ -252,6 +252,7 @@ const HireTechnician = () => {
                 className="admin-input"
                 required
               />
+              <p className="text-gray-700 text-sm mt-1">Default technician password: Technician@123</p>
             </div>
 
             <div>

@@ -358,6 +358,7 @@ exports.createTechnician = async (req, res) => {
       phone,
       address,
       role: 'technician',
+      first_login: false,
       is_verified: true,
       is_active: true,
       profile_image,
@@ -378,12 +379,12 @@ exports.createTechnician = async (req, res) => {
           <p><strong>Login Details:</strong><br />
           Email: ${email}<br />
           Password: ${temporaryPassword}</p>
-          <p>Please change your password after first login for security.</p>
+          <p>You can change your password anytime from your profile page.</p>
           <p>Login here: <a href="${loginUrl}">${loginUrl}</a></p>
           <p>Best regards,<br />
           Fixly Admin Team</p>
         `,
-        text: `Dear ${name},\n\nYou have been registered as a technician on Fixly!\n\nLogin Details:\nEmail: ${email}\nPassword: ${temporaryPassword}\n\nPlease change your password after first login for security.\n\nLogin here: ${loginUrl}\n\nBest regards,\nFixly Admin Team`
+        text: `Dear ${name},\n\nYou have been registered as a technician on Fixly!\n\nLogin Details:\nEmail: ${email}\nPassword: ${temporaryPassword}\n\nYou can change your password anytime from your profile page.\n\nLogin here: ${loginUrl}\n\nBest regards,\nFixly Admin Team`
       });
 
       console.log("Welcome email sent to " + email);

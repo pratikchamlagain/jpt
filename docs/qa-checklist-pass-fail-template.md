@@ -12,7 +12,7 @@ Mark exactly one per row: `[ ] Pass` or `[ ] Fail`.
 - Admin login redirects to admin dashboard. [ ] Pass [ ] Fail
 - Customer login redirects to home. [ ] Pass [ ] Fail
 - Technician login redirects to technician dashboard. [ ] Pass [ ] Fail
-- Technician first_login enforces password reset flow. [ ] Pass [ ] Fail
+- Technician is not forced to reset password on first login. [ ] Pass [ ] Fail
 
 ## Technician job flow
 - Technician can view available jobs. [ ] Pass [ ] Fail

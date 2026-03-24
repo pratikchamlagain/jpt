@@ -129,6 +129,7 @@ export const technicianAPI = {
   completeJob: (id) => api.post(`/technician/jobs/${id}/complete`),
   getProfile: () => api.get('/technician/profile'),
   updateProfile: (data) => api.put('/technician/profile', data),
+  changePassword: (data) => api.put('/technician/change-password', data),
   getNotifications: (limit = 20) => api.get('/technician/notifications', { params: { limit } }),
   markNotificationRead: (id) => api.put(`/technician/notifications/${id}/read`),
   markAllNotificationsRead: () => api.put('/technician/notifications/read-all'),

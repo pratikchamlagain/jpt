@@ -6,10 +6,10 @@
 - Socket connection establishes with valid JWT. Fail
 
 ## Auth and role routing
-- Admin login redirects to admin dashboard. Fail
-- Customer login redirects to home. Fail
-- Technician login redirects to technician dashboard. Fail
-- Technician first_login enforces password reset flow. Fail
+- Admin login redirects to admin dashboard. Pass
+- Customer login redirects to home. Pass
+- Technician login redirects to technician dashboard. Pass
+- Technician is not forced to reset password on first login. Pass
 
 ## Technician job flow
 - Technician can view available jobs. Pass

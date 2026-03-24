@@ -416,3 +416,50 @@ exports.updateProfile = async (req, res) => {
 		return res.status(500).json({ success: false, message: 'Server error' });
 	}
 };
+
+exports.changePassword = async (req, res) => {
+	try {
+		const { currentPassword, newPassword } = req.body;
+
+		if (!currentPassword || !newPassword) {
+			return res.status(400).json({
+				success: false,
+				message: 'Current password and new password are required',
+			});
+		}
+
+		if (String(newPassword).length < 6) {
+			return res.status(400).json({
+				success: false,
+				message: 'New password must be at least 6 characters',
+			});
+		}
+
+		const technician = await User.findByPk(req.user.id);
+		if (!technician) {
+			return res.status(404).json({ success: false, message: 'Technician not found' });
+		}
+
+		const isMatch = await technician.comparePassword(currentPassword);
+		if (!isMatch) {
+			return res.status(400).json({ success: false, message: 'Current password is incorrect' });
+		}
+
+		await technician.update({ password: newPassword });
+
+		await Notification.create({
+			user_id: technician.id,
+			type: 'password_changed',
+			title: 'Password Changed',
+			message: 'Your password has been changed successfully.',
+			icon: 'lock',
+			color: 'orange',
+			is_read: false,
+		});
+
+		return res.json({ success: true, message: 'Password changed successfully' });
+	} catch (error) {
+		console.error('Technician change password error:', error);
+		return res.status(500).json({ success: false, message: 'Server error' });
+	}
+};

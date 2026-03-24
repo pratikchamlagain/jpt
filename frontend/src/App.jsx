@@ -101,8 +101,6 @@ const ProtectedRoute = ({ allowedRoles, children, auth }) => {
   const liveToken = localStorage.getItem('token') || auth?.token;
   const liveUser = getStoredUser() || auth?.user;
   if (!liveToken || !liveUser) return <Navigate to="/login" replace state={{ from: location }} />;
-  if (liveUser.role === 'technician' && liveUser.first_login && location.pathname !== '/reset-password')
-    return <Navigate to="/reset-password" replace />;
   if (allowedRoles && !allowedRoles.includes(liveUser.role))
     return <Navigate to={getRoleHome(liveUser.role)} replace />;
   return children;

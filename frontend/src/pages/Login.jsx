@@ -37,12 +37,6 @@ const Login = () => {
         localStorage.setItem('user', JSON.stringify(user));
         window.dispatchEvent(new Event('auth-changed'));
 
-        // Only technicians are required to reset on first login.
-        if (user.role === 'technician' && user.first_login) {
-          navigate('/reset-password', { replace: true });
-          return;
-        }
-
         navigate(getRoleHome(user.role), { replace: true });
       }
     } catch (err) {
