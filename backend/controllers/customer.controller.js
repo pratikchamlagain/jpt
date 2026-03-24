@@ -1,5 +1,4 @@
 const { User, Service, Booking, Notification, Payment } = require('../models');
-const bcrypt = require('bcryptjs');
 const path = require('path');
 const fs = require('fs');
 
@@ -346,8 +345,7 @@ const changePassword = async (req, res) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await user.update({ password: hashedPassword });
+    await user.update({ password: newPassword });
 
     // Notification
     await Notification.create({

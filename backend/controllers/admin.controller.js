@@ -13,7 +13,6 @@ const {
   sequelize 
 } = require('../models');
 const { Op } = require('sequelize');
-const bcrypt = require('bcryptjs');
 const NotificationService = require('../utils/notifications');
 const { sendEmail } = require('../utils/emailService');
 
@@ -1113,8 +1112,7 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Current password is incorrect' });
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await admin.update({ password: hashedPassword });
+    await admin.update({ password: newPassword });
 
     await Notification.create({
       user_id: adminId,

@@ -6,7 +6,6 @@ const cors = require('cors');
 const path = require('path');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('./models');
-const bcrypt = require('bcryptjs');
 const { User, Service } = require('./models');
 const { initSocket } = require('./socket');
 
@@ -195,11 +194,11 @@ const autoSetup = async () => {
     const adminExists = await User.findOne({ where: { role: 'admin' } });
     if (!adminExists) {
       console.log('👤 Creating default admin user...');
-      const hashedPassword = await bcrypt.hash('Admin@123', 10);
       await User.create({
         name: 'Admin User',
         email: 'admin@fixly.com',
-        password: hashedPassword,
+        // Password is hashed by the User model hook.
+        password: 'Admin@123',
         phone: '9876543210',
         role: 'admin',
         is_verified: true,
