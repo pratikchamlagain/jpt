@@ -29,6 +29,7 @@ app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/customer', require('./routes/customer.routes'));
 app.use('/api/technician', require('./routes/technician.routes'));
+app.use('/api/messages', require('./routes/messages.routes'));
 
 // Health check
 app.get('/api/health', (req, res) => {

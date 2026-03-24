@@ -115,4 +115,23 @@ export const adminAPI = {
   deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
 };
 
+// ─── Technician ───────────────────────────────────────────────────────────────
+export const technicianAPI = {
+  getDashboard: () => api.get('/technician/dashboard'),
+  getAvailableJobs: () => api.get('/technician/jobs/available'),
+  getMyJobs: () => api.get('/technician/jobs/my'),
+  getCompletedJobs: () => api.get('/technician/jobs/completed'),
+  acceptJob: (id) => api.post(`/technician/jobs/${id}/accept`),
+  startJob: (id) => api.post(`/technician/jobs/${id}/start`),
+  completeJob: (id) => api.post(`/technician/jobs/${id}/complete`),
+  getProfile: () => api.get('/technician/profile'),
+  updateProfile: (data) => api.put('/technician/profile', data),
+};
+
+export const messagesAPI = {
+  getConversations: () => api.get('/messages/conversations'),
+  getConversationMessages: (id) => api.get(`/messages/conversations/${id}/messages`),
+  sendMessage: (id, message) => api.post(`/messages/conversations/${id}/messages`, { message }),
+};
+
 export default api;

@@ -933,9 +933,9 @@ exports.getAllReviews = async (req, res) => {
   try {
     const reviews = await Review.findAll({
       include: [
-        { model: User, as: 'reviewer', attributes: ['id', 'name', 'email'] },
-        { model: User, as: 'reviewee', attributes: ['id', 'name', 'email'] },
-        { model: Booking, attributes: ['id', 'status'] }
+        { model: User, as: 'customer', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'technician', attributes: ['id', 'name', 'email'] },
+        { model: Booking, as: 'booking', attributes: ['id', 'status'] }
       ],
       order: [['created_at', 'DESC']]
     });

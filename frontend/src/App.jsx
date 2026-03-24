@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BrowserRouter, Navigate, Outlet, Route, Routes,
-  useLocation, useNavigate,
+  useLocation,
 } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
-import { Wrench } from 'lucide-react';
 
 import Home from './pages/customer/Home.jsx';
 import Services from './pages/customer/Services.jsx';
@@ -25,6 +24,7 @@ import HireTechnician from './pages/admin/HireTechnician.jsx';
 import Messages from './pages/admin/Messages.jsx';
 import Revenue from './pages/admin/Revenue.jsx';
 import Settings from './pages/admin/Settings.jsx';
+import TechnicianDashboard from './pages/technician/Dashboard.jsx';
 
 import Navbar from './components/customer/Navbar.jsx';
 import Footer from './components/customer/Footer.jsx';
@@ -89,31 +89,6 @@ const CustomerOrPublicRoute = ({ children, auth }) => {
   if (liveUser?.role && liveUser.role !== 'customer')
     return <Navigate to={getRoleHome(liveUser.role)} replace />;
   return children;
-};
-
-const TechnicianPlaceholder = () => {
-  const navigate = useNavigate();
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    navigate('/');
-  };
-  return (
-    <div className="min-h-screen bg-gradient-fixly flex items-center justify-center p-6">
-      <div className="glass-card w-full max-w-xl p-10 text-center border border-white/20">
-        <div className="flex justify-center mb-4">
-          <Wrench className="w-16 h-16 text-white" />
-        </div>
-        <h1 className="text-4xl font-bold text-white mb-3">Technician Dashboard</h1>
-        <p className="text-white/80 text-lg mb-2">Coming soon</p>
-        <p className="text-white/60 mb-8">Being prepared by Nikshan.</p>
-        <div className="flex items-center justify-center gap-3">
-          <button onClick={() => navigate('/')} className="btn-secondary px-5 py-3">Home</button>
-          <button onClick={handleLogout} className="btn-primary px-5 py-3">Logout</button>
-        </div>
-      </div>
-    </div>
-  );
 };
 
 const ProtectedRoute = ({ allowedRoles, children, auth }) => {
@@ -220,7 +195,7 @@ function App() {
         {/* Technician */}
         <Route path="/technician/dashboard" element={
           <ProtectedRoute allowedRoles={['technician']} auth={auth}>
-            <TechnicianPlaceholder />
+            <TechnicianDashboard />
           </ProtectedRoute>
         } />
 

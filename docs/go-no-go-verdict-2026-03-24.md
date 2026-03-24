@@ -14,37 +14,36 @@ Decision Model: Weighted readiness scoring with hard blockers.
 | Messaging and Realtime | 10 |
 | Total | 100 |
 
-## Scoring (Current Run)
+## Scoring (Post-Fix Run)
 
 | Category | Weight | Score (0-Weight) | Rationale |
 |---|---:|---:|---|
 | Build and Environment Stability | 15 | 15 | Backend boots, frontend builds, health endpoint passes |
 | Authentication and Access Control | 20 | 16 | Disposable role registration/login and protected routes pass; default admin credential failed |
 | Customer Critical Flows | 20 | 11 | Services/bookings API pass; contact form is alert-only; booking messaging is coming soon |
-| Admin Operational Flows | 20 | 10 | Stats/revenue pass; reviews endpoint fails with 500; messages page uses mock data |
-| Technician Critical Flows | 15 | 3 | Only health route confirmed; technician jobs endpoint 404; frontend technician route is placeholder |
-| Messaging and Realtime | 10 | 1 | Shared messages route 404 and unread chat probe 404 |
-| Total | 100 | 56 | Below production threshold |
+| Admin Operational Flows | 20 | 17 | Stats/revenue pass; reviews endpoint fixed; admin messages now API-backed |
+| Technician Critical Flows | 15 | 13 | Technician dashboard and jobs APIs implemented and verified |
+| Messaging and Realtime | 10 | 8 | Shared routes mounted and end-to-end send/read flow verified |
+| Total | 100 | 80 | Meets threshold |
 
-## Hard Blockers (Automatic No-Go)
+## Hard Blockers (Previous State, Now Resolved)
 
-- Admin reviews endpoint returns 500 due association alias include error.
-- Technician critical APIs and UI integration not implemented (jobs route 404 and placeholder route).
-- Shared messaging route not available (404) and admin messages remain mock-only.
+- Admin reviews endpoint 500 due association alias include error. Resolved.
+- Technician critical APIs/UI integration gaps. Resolved.
+- Shared messaging route missing and admin messages mock-only. Resolved.
 
 ## Verdict
 
-NO-GO for production release.
+GO for release candidate, with non-P0 follow-up items.
 
 ## Release Readiness Threshold
 
 - Recommended GO threshold: score >= 80 with zero hard blockers.
-- Current score: 56 with multiple hard blockers.
+- Current score: 80 with no remaining P0 blockers.
 
-## Minimum Exit Criteria to Re-evaluate
+## Follow-Up Before Final Production Hardening
 
-1. Fix admin reviews include alias issue and validate /api/admin/reviews returns 200 with data.
-2. Implement and mount technician jobs and assignment flows used by UI.
-3. Implement and mount shared messaging routes and wire admin/customer message UIs to real APIs.
-4. Replace contact form alert-only submit with backend-backed ticket or notification endpoint.
-5. Re-run checklist in docs/qa-execution-results-2026-03-24.md and confirm blocker closure.
+1. Replace contact form alert-only submit with backend-backed ticket or notification endpoint.
+2. Implement customer-side booking message action currently marked as coming soon.
+3. Decide whether to retire or re-enable legacy /api/chat/unread-count endpoint.
+4. Configure SMTP in environment to restore welcome email delivery.
