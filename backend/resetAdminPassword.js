@@ -1,4 +1,3 @@
-const bcrypt = require('bcryptjs');
 const { User } = require('./models');
 
 async function resetPassword() {
@@ -11,9 +10,8 @@ async function resetPassword() {
     }
 
     const newPassword = 'Admin@123';
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    
-    await admin.update({ password: hashedPassword });
+    admin.password = newPassword;
+    await admin.save();
     
     console.log('✅ Password reset successfully!');
     console.log('📧 Email:', admin.email);

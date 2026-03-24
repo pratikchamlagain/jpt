@@ -106,47 +106,11 @@ const getMyBookings = async (req, res) => {
   try {
     const customerId = req.user.id;
 
-  const getMyPaymentHistory = async (req, res) => {
-    try {
-      const customerId = req.user.id;
-
-      const payments = await Payment.findAll({
-        include: [
-          {
-            model: Booking,
-            as: 'booking',
-            where: { customer_id: customerId },
-            attributes: ['id', 'booking_date', 'booking_time', 'status', 'location'],
-            include: [
-              {
-                model: Service,
-                as: 'service',
-                attributes: ['id', 'name', 'icon'],
-              },
-              {
-                model: User,
-                as: 'technician',
-                attributes: ['id', 'name', 'phone'],
-                required: false,
-              },
-            ],
-          },
-        ],
-        order: [['created_at', 'DESC']],
-      });
-
-      return res.json({ success: true, data: payments });
-    } catch (error) {
-      console.error('Get customer payment history error:', error);
-      return res.status(500).json({ success: false, message: 'Server error' });
-    }
-  };
     const bookings = await Booking.findAll({
       where: { customer_id: customerId },
       include: [
         {
           model: Service,
-    getMyPaymentHistory,
           as: 'service',
           attributes: ['id', 'name', 'icon', 'base_price'],
         },
@@ -172,6 +136,43 @@ const getMyBookings = async (req, res) => {
     });
   } catch (error) {
     console.error('Get my bookings error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// ─── Get Customer Payment History ───────────────────────────────────────────
+const getMyPaymentHistory = async (req, res) => {
+  try {
+    const customerId = req.user.id;
+
+    const payments = await Payment.findAll({
+      include: [
+        {
+          model: Booking,
+          as: 'booking',
+          where: { customer_id: customerId },
+          attributes: ['id', 'booking_date', 'booking_time', 'status', 'location'],
+          include: [
+            {
+              model: Service,
+              as: 'service',
+              attributes: ['id', 'name', 'icon'],
+            },
+            {
+              model: User,
+              as: 'technician',
+              attributes: ['id', 'name', 'phone'],
+              required: false,
+            },
+          ],
+        },
+      ],
+      order: [['created_at', 'DESC']],
+    });
+
+    return res.json({ success: true, data: payments });
+  } catch (error) {
+    console.error('Get customer payment history error:', error);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -435,6 +436,7 @@ module.exports = {
   getServices,
   createBooking,
   getMyBookings,
+  getMyPaymentHistory,
   cancelBooking,
   updateProfile,
   changePassword,
