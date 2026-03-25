@@ -1,5 +1,5 @@
 # Payment Flow Validation - 2026-03-24
-
+- still need work
 ## Scope
 - Backend eSewa/Khalti initiate endpoints
 - Backend customer/admin payment history endpoints
