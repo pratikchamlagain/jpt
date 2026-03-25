@@ -28,7 +28,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { messagesAPI, technicianAPI } from '../../services/api';
 import { getSocket, joinConversation } from '../../services/socket';
 
@@ -99,6 +99,7 @@ const toTitle = (value) =>
 
 const TechnicianDashboard = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState('jobs');
   const [jobCategory, setJobCategory] = useState('available');
   const [loading, setLoading] = useState(true);
@@ -253,6 +254,28 @@ const TechnicianDashboard = () => {
     }
   };
 
+  const openChatFromNotificationLink = async (link) => {
+    if (!link) return;
+
+    const query = link.includes('?') ? link.slice(link.indexOf('?') + 1) : '';
+    const params = new URLSearchParams(query);
+    const tab = params.get('tab');
+    const conversationId = Number(params.get('conversationId') || 0);
+    const bookingId = Number(params.get('bookingId') || 0);
+
+    if (tab === 'chat') {
+      setActiveTab('chat');
+    }
+
+    const list = await loadConversations(bookingId || null);
+    if (conversationId) {
+      const found = list.find((item) => Number(item.id) === conversationId);
+      if (found) {
+        setSelectedConversationId(found.id);
+      }
+    }
+  };
+
   const loadConversationMessages = async (conversationId) => {
     if (!conversationId) {
       setConversationMessages([]);
@@ -278,6 +301,20 @@ const TechnicianDashboard = () => {
     loadData();
     loadConversations();
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get('tab');
+    if (tab === 'chat') {
+      setActiveTab('chat');
+    }
+
+    const conversationId = Number(params.get('conversationId') || 0);
+    const bookingId = Number(params.get('bookingId') || 0);
+    if (conversationId || bookingId) {
+      openChatFromNotificationLink(location.search);
+    }
+  }, [location.search]);
 
   useEffect(() => {
     const onClickOutside = (event) => {
@@ -316,6 +353,22 @@ const TechnicianDashboard = () => {
     socket.on('chat:message', onMessage);
     return () => socket.off('chat:message', onMessage);
   }, [selectedConversationId]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onNotification = (payload) => {
+      if (!payload) return;
+      setNotifications((prev) => [{ ...payload, is_read: false }, ...prev].slice(0, 20));
+      if (payload.type === 'support_ticket') {
+        toast(payload.title || 'New message');
+      }
+    };
+
+    socket.on('notification:new', onNotification);
+    return () => socket.off('notification:new', onNotification);
+  }, []);
 
   const handleAccept = async (bookingId) => {
     try {
@@ -357,6 +410,17 @@ const TechnicianDashboard = () => {
       setNotifications((prev) => prev.map((item) => (item.id === id ? { ...item, is_read: true } : item)));
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update notification');
+    }
+  };
+
+  const handleNotificationClick = async (item) => {
+    if (!item) return;
+    if (!item.is_read && item.id) {
+      await handleMarkRead(item.id);
+    }
+
+    if (item.link) {
+      await openChatFromNotificationLink(item.link);
     }
   };
 
@@ -546,7 +610,7 @@ const TechnicianDashboard = () => {
                         <button
                           type="button"
                           key={item.id}
-                          onClick={() => handleMarkRead(item.id)}
+                          onClick={() => handleNotificationClick(item)}
                           className={`w-full rounded-lg border p-3 text-left transition ${
                             item.is_read
                               ? 'border-gray-200 bg-white hover:bg-gray-50'

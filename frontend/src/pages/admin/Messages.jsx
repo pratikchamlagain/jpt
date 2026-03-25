@@ -1,4 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import { Headphones, MessageCircle, Plus, Send } from 'lucide-react';
 import toast from 'react-hot-toast';
 import { messagesAPI } from '../../services/api';
@@ -12,6 +13,7 @@ const toDateLabel = (value) => {
 };
 
 const Messages = () => {
+  const location = useLocation();
   const [activeTab, setActiveTab] = useState('booking');
 
   const [conversations, setConversations] = useState([]);
@@ -123,6 +125,27 @@ const Messages = () => {
     loadSupportTechnicians();
     loadSupportConversations();
   }, []);
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const tab = params.get('tab');
+    const conversationId = Number(params.get('conversationId') || 0);
+    const supportConversationId = Number(params.get('supportConversationId') || 0);
+
+    if (tab === 'support') {
+      setActiveTab('support');
+    }
+
+    if (conversationId) {
+      setActiveTab('booking');
+      setSelectedConversationId(conversationId);
+    }
+
+    if (supportConversationId) {
+      setActiveTab('support');
+      setSelectedSupportConversationId(supportConversationId);
+    }
+  }, [location.search]);
 
   useEffect(() => {
     loadBookingMessages(selectedConversationId);

@@ -1,8 +1,11 @@
 ﻿import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, X, CheckCircle, AlertCircle, Users, Briefcase, DollarSign, Lock, User, XCircle, Shuffle } from 'lucide-react';
 import { adminAPI } from '../../../services/api';
+import { getSocket } from '../../../services/socket';
 
 const NotificationsDropdown = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -25,6 +28,7 @@ const NotificationsDropdown = () => {
       payment_received: DollarSign,
       payment_failed: AlertCircle,
       new_review: CheckCircle,
+      support_ticket: Bell,
     };
     return iconMap[type] || Bell;
   };
@@ -45,6 +49,7 @@ const NotificationsDropdown = () => {
       payment_received: 'green',
       payment_failed: 'red',
       new_review: 'yellow',
+      support_ticket: 'blue',
     };
     return colorMap[type] || 'blue';
   };
@@ -101,6 +106,16 @@ const NotificationsDropdown = () => {
   }, [isOpen]);
 
   useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onNotification = () => fetchNotifications(true);
+    socket.on('notification:new', onNotification);
+
+    return () => socket.off('notification:new', onNotification);
+  }, []);
+
+  useEffect(() => {
     const handleWindowFocus = () => fetchNotifications(true);
     window.addEventListener('focus', handleWindowFocus);
     return () => window.removeEventListener('focus', handleWindowFocus);
@@ -117,6 +132,19 @@ const NotificationsDropdown = () => {
       setUnreadCount(prev => Math.max(0, prev - 1));
     } catch (error) {
       console.error('Error marking notification as read:', error);
+    }
+  };
+
+  const handleNotificationClick = async (notif) => {
+    if (!notif) return;
+
+    if (!notif.is_read) {
+      await markAsRead(notif.id);
+    }
+
+    if (notif.link) {
+      navigate(notif.link);
+      setIsOpen(false);
     }
   };
 
@@ -236,7 +264,7 @@ const NotificationsDropdown = () => {
                     return (
                       <div
                         key={notif.id}
-                        onClick={() => !notif.is_read && markAsRead(notif.id)}
+                        onClick={() => handleNotificationClick(notif)}
                         className={`p-4 hover:bg-gray-50 transition-colors cursor-pointer ${
                           !notif.is_read ? 'bg-blue-50/40' : ''
                         }`}

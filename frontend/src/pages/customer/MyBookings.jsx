@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useMemo, useRef } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { customerAPI, messagesAPI, paymentAPI } from '../../services/api';
 import { toast } from 'react-hot-toast';
 import { getImageUrl } from '../../utils/imageHelper';
@@ -346,6 +346,11 @@ const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMe
                 className="flex items-center gap-2 bg-blue-600 text-white px-3 py-2 rounded-lg hover:bg-blue-700 transition text-sm font-semibold flex-shrink-0"
               >
                 <MessageCircle size={16} /> Message
+                {Number(booking.unread_chat_count || 0) > 0 ? (
+                  <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-white/20 px-1.5 text-xs font-bold text-white">
+                    {Number(booking.unread_chat_count) > 9 ? '9+' : Number(booking.unread_chat_count)}
+                  </span>
+                ) : null}
               </button>
             </div>
           </div>
@@ -398,6 +403,8 @@ const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMe
 // ─── Page ─────────────────────────────────────────────────────────────────────
 const MyBookings = () => {
   const navigate = useNavigate();
+  const location = useLocation();
+  const chatRouteHandledRef = useRef(false);
   const [bookings, setBookings]           = useState([]);
   const [loading, setLoading]             = useState(true);
   const [error, setError]                 = useState('');
@@ -418,6 +425,7 @@ const MyBookings = () => {
   const [paymentTarget, setPaymentTarget] = useState(null);
   const [paymentMethod, setPaymentMethod] = useState('esewa');
   const [paymentLoading, setPaymentLoading] = useState(false);
+  const [conversationMeta, setConversationMeta] = useState([]);
  
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -430,9 +438,27 @@ const MyBookings = () => {
     setLoading(true); setError('');
     try {
       const r = await customerAPI.getMyBookings();
-      if (r.data.success) setBookings(r.data.data || []);
+      if (r.data.success) {
+        setBookings(r.data.data || []);
+      }
+      await loadConversationMeta();
     } catch { setError('Failed to load your bookings. Please try again.'); }
     finally   { setLoading(false); }
+  };
+
+  const loadConversationMeta = async () => {
+    try {
+      const response = await messagesAPI.getConversations();
+      const list = response.data?.data || [];
+      setConversationMeta(list);
+      list.forEach((item) => {
+        if (item?.id) joinConversation(item.id);
+      });
+      return list;
+    } catch (error) {
+      console.error('Failed to load customer conversation metadata:', error);
+      return [];
+    }
   };
  
   const openCancelModal  = (b) => { setCancelModalClosing(false); setCancelTarget(b); };
@@ -516,13 +542,34 @@ const MyBookings = () => {
     }
   };
 
-  const openChat = async (booking) => {
+  const openChat = async (booking, options = {}) => {
+    const bookingId = Number(options.bookingId || booking?.id || 0);
+    const conversationId = Number(options.conversationId || 0);
+    const params = new URLSearchParams();
+    if (conversationId) params.set('conversationId', String(conversationId));
+    if (bookingId) params.set('bookingId', String(bookingId));
+    navigate(`/messages${params.toString() ? `?${params.toString()}` : ''}`);
+    return;
+
+    /*
     try {
       setChatLoading(true);
       setChatOpen(true);
       setChatText('');
-      const convRes = await messagesAPI.getConversations();
-      const conversation = (convRes.data?.data || []).find((item) => item.booking_id === booking.id);
+
+      const targetConversationId = Number(options.conversationId || 0);
+      const targetBookingId = Number(options.bookingId || booking?.id || 0);
+
+      const list = await loadConversationMeta();
+
+      let conversation = null;
+      if (targetConversationId) {
+        conversation = list.find((item) => Number(item.id) === targetConversationId) || null;
+      }
+      if (!conversation && targetBookingId) {
+        conversation = list.find((item) => Number(item.booking_id) === targetBookingId) || null;
+      }
+
       if (!conversation) {
         toast('Chat will be available after technician assignment.', { icon: '💬' });
         setChatOpen(false);
@@ -531,13 +578,30 @@ const MyBookings = () => {
       setChatConversation(conversation);
       const msgRes = await messagesAPI.getConversationMessages(conversation.id);
       setChatMessages(msgRes.data?.data?.messages || []);
+      setConversationMeta((prev) =>
+        prev.map((item) => (item.id === conversation.id ? { ...item, unread_count: 0 } : item))
+      );
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to open chat');
       setChatOpen(false);
     } finally {
       setChatLoading(false);
     }
+    */
   };
+
+  useEffect(() => {
+    if (chatRouteHandledRef.current) return;
+    const params = new URLSearchParams(location.search);
+    const chatConversationId = Number(params.get('chatConversationId') || 0);
+    const bookingId = Number(params.get('bookingId') || 0);
+
+    if (!chatConversationId && !bookingId) return;
+
+    chatRouteHandledRef.current = true;
+    openChat(null, { conversationId: chatConversationId, bookingId });
+    navigate('/my-bookings', { replace: true });
+  }, [location.search]);
 
   const sendChatMessage = async () => {
     if (!chatConversation?.id || !chatText.trim()) return;
@@ -568,17 +632,62 @@ const MyBookings = () => {
     socket.on('chat:message', onMessage);
     return () => socket.off('chat:message', onMessage);
   }, [chatConversation?.id, chatOpen]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onIncoming = (payload) => {
+      if (!payload?.conversation_id) return;
+      setConversationMeta((prev) =>
+        prev.map((item) =>
+          item.id === payload.conversation_id
+            ? {
+                ...item,
+                unread_count:
+                  chatOpen && chatConversation?.id === payload.conversation_id
+                    ? 0
+                    : Number(item.unread_count || 0) + 1,
+                last_message: payload,
+              }
+            : item
+        )
+      );
+    };
+
+    socket.on('chat:message', onIncoming);
+    return () => socket.off('chat:message', onIncoming);
+  }, [chatOpen, chatConversation?.id]);
+
+  const unreadByBooking = useMemo(() => {
+    const out = {};
+    conversationMeta.forEach((item) => {
+      const bookingId = Number(item.booking_id || item.booking?.id || 0);
+      if (!bookingId) return;
+      out[bookingId] = Number(item.unread_count || 0);
+    });
+    return out;
+  }, [conversationMeta]);
+
+  const bookingsWithUnread = useMemo(
+    () =>
+      bookings.map((b) => ({
+        ...b,
+        unread_chat_count: unreadByBooking[Number(b.id)] || 0,
+      })),
+    [bookings, unreadByBooking]
+  );
  
   const filteredBookings = useMemo(() => {
     const q = searchTerm.trim().toLowerCase();
-    return bookings
+    return bookingsWithUnread
       .filter((b) => tabConfig[activeTab].matcher(normalizeStatus(b.status)))
       .filter((b) => {
         const matchText = !q || (b.service?.name?.toLowerCase()||'').includes(q) || (b.location?.toLowerCase()||'').includes(q);
         const matchDate = !dateFilter || b.booking_date === dateFilter;
         return matchText && matchDate;
       });
-  }, [bookings, activeTab, searchTerm, dateFilter]);
+  }, [bookingsWithUnread, activeTab, searchTerm, dateFilter]);
  
   const counts = useMemo(() => ({
     active:    bookings.filter((b) => tabConfig.active.matcher(normalizeStatus(b.status))).length,
@@ -669,12 +778,21 @@ const MyBookings = () => {
 
       <div className={`fixed inset-0 z-[80] ${chatOpen ? '' : 'pointer-events-none'}`}>
         <div className={`absolute inset-0 bg-black/40 transition-opacity ${chatOpen ? 'opacity-100' : 'opacity-0'}`} onClick={() => setChatOpen(false)} />
-        <div className={`absolute right-0 top-0 h-full w-full max-w-lg bg-white shadow-xl transition-transform ${chatOpen ? 'translate-x-0' : 'translate-x-full'}`}>
-          <div className="p-4 border-b border-gray-200">
-            <h3 className="text-lg font-bold text-blue-700">Booking Chat</h3>
-            <p className="text-sm text-gray-500">{chatConversation ? `Booking #${chatConversation.booking_id}` : 'Loading...'}</p>
+        <div className={`absolute left-1/2 top-1/2 w-[94%] max-w-2xl -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-gray-200 bg-white shadow-2xl transition-all ${chatOpen ? 'scale-100 opacity-100' : 'scale-95 opacity-0'}`}>
+          <div className="flex items-start justify-between border-b border-gray-200 p-4">
+            <div>
+              <h3 className="text-lg font-bold text-blue-700">Direct Chat</h3>
+              <p className="text-sm text-gray-500">{chatConversation ? `Booking #${chatConversation.booking_id}` : 'Loading conversation...'}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setChatOpen(false)}
+              className="rounded-lg border border-gray-200 px-3 py-1.5 text-xs font-semibold text-gray-600 hover:bg-gray-100"
+            >
+              Close
+            </button>
           </div>
-          <div className="h-[calc(100%-8rem)] overflow-y-auto p-4 space-y-3">
+          <div className="max-h-[56vh] overflow-y-auto p-4 space-y-3 bg-gray-50/60">
             {chatLoading ? <p className="text-gray-600">Loading chat...</p> : null}
             {!chatLoading && chatMessages.length === 0 ? <p className="text-gray-600">No messages yet.</p> : null}
             {chatMessages.map((msg) => {
@@ -682,8 +800,11 @@ const MyBookings = () => {
               const mine = msg.sender_id === currentUserId;
               return (
                 <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                  <div className={`max-w-[80%] rounded-lg px-3 py-2 border ${mine ? 'bg-blue-600 text-white border-blue-600' : 'bg-gray-100 text-gray-800 border-gray-200'}`}>
+                  <div className={`max-w-[78%] rounded-xl px-3 py-2 border shadow-sm ${mine ? 'bg-blue-600 text-white border-blue-600' : 'bg-white text-gray-800 border-gray-200'}`}>
                     <p className="text-sm">{msg.message}</p>
+                    <p className={`mt-1 text-[11px] ${mine ? 'text-blue-100' : 'text-gray-500'}`}>
+                      {formatDate(msg.created_at)}
+                    </p>
                   </div>
                 </div>
               );

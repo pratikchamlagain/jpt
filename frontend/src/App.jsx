@@ -8,6 +8,7 @@ import { Toaster } from 'react-hot-toast';
 import Home from './pages/customer/Home.jsx';
 import Services from './pages/customer/Services.jsx';
 import MyBookings from './pages/customer/MyBookings.jsx';
+import CustomerMessages from './pages/customer/Messages.jsx';
 import Contact from './pages/customer/Contact.jsx';
 import Profile from './pages/customer/Profile.jsx';
 import PaymentSuccess from './pages/customer/PaymentSuccess.jsx';
@@ -164,6 +165,11 @@ function App() {
           <Route path="/my-bookings" element={
             <CustomerProtectedRoute auth={auth}>
               <MyBookings />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/messages" element={
+            <CustomerProtectedRoute auth={auth}>
+              <CustomerMessages />
             </CustomerProtectedRoute>
           } />
           <Route path="/profile" element={

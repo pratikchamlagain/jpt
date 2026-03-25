@@ -40,6 +40,12 @@ const getSupportScope = (user) => {
   return { id: -1 };
 };
 
+const shortText = (value, limit = 80) => {
+  const text = String(value || '').trim();
+  if (text.length <= limit) return text;
+  return `${text.slice(0, limit - 1)}...`;
+};
+
 exports.listConversations = async (req, res) => {
   try {
     const where = {
@@ -175,20 +181,47 @@ exports.sendConversationMessage = async (req, res) => {
     await conversation.save();
 
     const io = req.app.get('io');
+    const payload = serializeMessage(created);
     if (io) {
-      const payload = serializeMessage(created);
       io.to(`conversation_${conversationId}`).emit('chat:message', payload);
+    }
 
-      const recipientIds = [conversation.customer_id, conversation.technician_id]
-        .filter((id) => id && id !== req.user.id);
-      recipientIds.forEach((id) => {
-        io.to(`user_${id}`).emit('notification:new', {
-          type: 'message',
-          title: 'New Message',
-          message: 'You have received a new message.',
-          conversation_id: conversationId,
-        });
+    const senderName = req.user.name || (req.user.role === 'technician' ? 'Technician' : 'Customer');
+    const preview = shortText(text, 90);
+    const bookingId = conversation.booking_id;
+    const recipientIds = [conversation.customer_id, conversation.technician_id]
+      .filter((id) => id && id !== req.user.id);
+
+    for (const recipientId of recipientIds) {
+      const recipientIsCustomer = Number(recipientId) === Number(conversation.customer_id);
+      const link = recipientIsCustomer
+        ? `/messages?conversationId=${conversationId}&bookingId=${bookingId}`
+        : `/technician/dashboard?tab=chat&conversationId=${conversationId}&bookingId=${bookingId}`;
+
+      const notification = await Notification.create({
+        user_id: recipientId,
+        type: 'support_ticket',
+        title: 'New Chat Message',
+        message: `${senderName}: "${preview}"`,
+        icon: 'message-circle',
+        color: 'blue',
+        is_read: false,
+        link,
       });
+
+      if (io) {
+        io.to(`user_${recipientId}`).emit('notification:new', {
+          id: notification.id,
+          type: 'support_ticket',
+          title: notification.title,
+          message: notification.message,
+          conversation_id: conversationId,
+          booking_id: bookingId,
+          link,
+          created_at: notification.created_at,
+          is_read: false,
+        });
+      }
     }
 
     return res.status(201).json({ success: true, data: serializeMessage(created) });
@@ -386,15 +419,21 @@ exports.sendSupportConversationMessage = async (req, res) => {
     await conversation.save();
 
     const recipientId = req.user.role === 'admin' ? conversation.technician_id : conversation.admin_id;
+    const senderName = req.user.name || (req.user.role === 'admin' ? 'Admin' : 'Technician');
+    const preview = shortText(text, 90);
+    const link = req.user.role === 'admin'
+      ? `/technician/dashboard?tab=chat`
+      : `/admin/messages?tab=support&supportConversationId=${conversationId}`;
 
-    await Notification.create({
+    const notification = await Notification.create({
       user_id: recipientId,
       type: 'support_ticket',
       title: 'Technician Support Message',
-      message: 'You received a new support message.',
+      message: `${senderName}: "${preview}"`,
       icon: 'message-circle',
       color: 'blue',
       is_read: false,
+      link,
     });
 
     const io = req.app.get('io');
@@ -402,9 +441,14 @@ exports.sendSupportConversationMessage = async (req, res) => {
       const payload = serializeSupportMessage(created);
       io.to(`support_conversation_${conversationId}`).emit('support:message', payload);
       io.to(`user_${recipientId}`).emit('notification:new', {
-        type: 'message',
-        title: 'Technician Support Message',
-        message: 'You received a new support message.',
+        id: notification.id,
+        type: 'support_ticket',
+        title: notification.title,
+        message: notification.message,
+        link,
+        support_conversation_id: conversationId,
+        created_at: notification.created_at,
+        is_read: false,
       });
     }
 

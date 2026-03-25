@@ -52,6 +52,7 @@ const Navbar = () => {
     { to: '/', label: 'Home' },
     { to: '/services', label: 'Services' },
     { to: '/my-bookings', label: 'My Bookings' },
+    ...(user?.role === 'customer' ? [{ to: '/messages', label: 'Messages' }] : []),
     ...(user?.role === 'customer' ? [{ to: '/payment-history', label: 'Payments' }] : []),
     { to: '/contact', label: 'Contact' },
   ];
@@ -131,6 +132,15 @@ const Navbar = () => {
 
                     {/* My Profile */}
                     <Link
+                      to="/messages"
+                      onClick={() => setShowDropdown(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                    >
+                      <BookOpen size={16} />
+                      Messages
+                    </Link>
+
+                    <Link
                       to="/payment-history"
                       onClick={() => setShowDropdown(false)}
                       className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
@@ -208,6 +218,13 @@ const Navbar = () => {
                 <p className="text-gray-600 text-sm mb-3">
                   Logged in as <strong>{user.name}</strong>
                 </p>
+                <Link
+                  to="/messages"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2 text-gray-700 font-medium"
+                >
+                  Messages
+                </Link>
                 <Link
                   to="/payment-history"
                   onClick={() => setMobileOpen(false)}
