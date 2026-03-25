@@ -140,6 +140,11 @@ export const messagesAPI = {
   getConversations: () => api.get('/messages/conversations'),
   getConversationMessages: (id) => api.get(`/messages/conversations/${id}/messages`),
   sendMessage: (id, message) => api.post(`/messages/conversations/${id}/messages`, { message }),
+  getSupportTechnicians: () => api.get('/messages/support/technicians'),
+  getSupportConversations: () => api.get('/messages/support/conversations'),
+  createSupportConversation: (technicianId) => api.post(`/messages/support/conversations/${technicianId}`),
+  getSupportConversationMessages: (id) => api.get(`/messages/support/conversations/${id}/messages`),
+  sendSupportMessage: (id, message) => api.post(`/messages/support/conversations/${id}/messages`, { message }),
 };
 
 export const paymentAPI = {

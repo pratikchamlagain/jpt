@@ -82,13 +82,6 @@ const useAuth = () => {
   return { ...auth, logout, refreshAuth: () => setAuth(readAuth()) };
 };
 
-// RootRoute is removed as the path "/" is now handled inside PublicLayout
-const RootRoute = ({ auth }) => {
-  const liveUser = getStoredUser() || auth?.user;
-  if (liveUser?.role) return <Navigate to={getRoleHome(liveUser.role)} replace />;
-  return <Navigate to="/" replace />;
-};
-
 const CustomerOrPublicRoute = ({ children, auth }) => {
   const liveUser = getStoredUser() || auth?.user;
   if (liveUser?.role && liveUser.role !== 'customer')
@@ -148,8 +141,6 @@ function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Route path="/" element={<RootRoute auth={auth} />} /> */}
-
         {/* Redirect /home to / */}
         <Route path="/home" element={<Navigate to="/" replace />} />
 

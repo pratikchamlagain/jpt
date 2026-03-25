@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { IcPhone, IcClose, IcMic, IcSpeaker, IcMapPin } from "../Icons";
 import Avatar from "../Avatar";
 
+const VISUALIZER_BAR_HEIGHTS = [14, 24, 36, 22, 30];
+
 export default function CallModal({ user = {}, onClose }) {
   const [status, setStatus]     = useState("Connecting...");
   const [isMuted, setIsMuted]   = useState(false);
@@ -56,7 +58,7 @@ export default function CallModal({ user = {}, onClose }) {
                  key={i} 
                  className="w-1.5 bg-white/40 rounded-full animate-pulse" 
                  style={{ 
-                   height: status === "Connected" ? `${Math.random() * 40 + 10}px` : "4px",
+                   height: status === "Connected" ? `${VISUALIZER_BAR_HEIGHTS[i]}px` : "4px",
                    animationDuration: "0.8s",
                    animationDelay: `${i * 0.1}s` 
                  }}

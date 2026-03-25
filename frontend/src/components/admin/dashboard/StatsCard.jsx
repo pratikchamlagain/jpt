@@ -1,4 +1,4 @@
-const StatsCard = ({ title, value, icon: Icon, color = 'blue' }) => { // eslint-disable-line no-unused-vars
+const StatsCard = ({ title, value, icon: Icon, color = 'blue' }) => {
   const colorClasses = {
     orange: 'from-blue-500 to-blue-600',
     blue: 'from-blue-500 to-blue-600',

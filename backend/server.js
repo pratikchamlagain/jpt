@@ -15,6 +15,17 @@ const io = initSocket(server);
 app.set('io', io);
 const PORT = process.env.PORT || 5000;
 
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`❌ Port ${PORT} is already in use.`);
+    console.error('Close the running backend process or use a different PORT in backend/.env, then restart.');
+    process.exit(1);
+  }
+
+  console.error('❌ Server startup error:', error.message);
+  process.exit(1);
+});
+
 // ────────────────────────────────────────────────
 // Middleware
 // ────────────────────────────────────────────────

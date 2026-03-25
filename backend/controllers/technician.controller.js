@@ -340,16 +340,14 @@ exports.completeJob = async (req, res) => {
 			return res.status(409).json({ success: false, message: 'Only active jobs can be completed' });
 		}
 
-		booking.status = 'completed';
-		await booking.save();
-
 		const existingPayment = await Payment.findOne({ where: { booking_id: booking.id } });
-		if (!existingPayment) {
+		let payment = existingPayment;
+		if (!payment) {
 			const totalAmount = Number(booking.total_amount || 0);
 			const platformFee = Number((totalAmount * 0.05).toFixed(2));
 			const technicianAmount = Number((totalAmount - platformFee).toFixed(2));
 
-			await Payment.create({
+			payment = await Payment.create({
 				booking_id: booking.id,
 				amount: totalAmount,
 				platform_fee: platformFee,
@@ -359,31 +357,71 @@ exports.completeJob = async (req, res) => {
 			});
 		}
 
+		if (payment.status === 'completed') {
+			booking.status = 'completed';
+			await booking.save();
+
+			await Notification.create({
+				user_id: booking.customer_id,
+				type: 'job_completed',
+				title: 'Job Completed',
+				message: 'Your job is completed and payment is confirmed.',
+				icon: 'check-circle',
+				color: 'green',
+				is_read: false,
+			});
+
+			const io = req.app.get('io');
+			if (io) {
+				io.to(`user_${booking.customer_id}`).emit('notification:new', {
+					type: 'job_completed',
+					title: 'Job Completed',
+					message: 'Your job is completed and payment is confirmed.',
+				});
+				io.to('role_admin').emit('notification:new', {
+					type: 'job_completed',
+					title: 'Job Completed',
+					message: `Booking #${booking.id} was marked completed by technician #${req.user.id}.`,
+				});
+			}
+
+			return res.json({ success: true, message: 'Job completed successfully' });
+		}
+
+		if (booking.status !== 'in-progress') {
+			booking.status = 'in-progress';
+			await booking.save();
+		}
+
 		await Notification.create({
 			user_id: booking.customer_id,
-			type: 'job_completed',
-			title: 'Job Completed',
-			message: 'Your technician marked the booking as completed.',
-			icon: 'check-circle',
-			color: 'green',
+			type: 'system_alert',
+			title: 'Payment Required',
+			message: 'Technician marked work done. Please complete payment to finalize booking.',
+			icon: 'wallet',
+			color: 'blue',
 			is_read: false,
 		});
 
 		const io = req.app.get('io');
 		if (io) {
 			io.to(`user_${booking.customer_id}`).emit('notification:new', {
-				type: 'job_completed',
-				title: 'Job Completed',
-				message: 'Your technician marked the booking as completed.',
+				type: 'system_alert',
+				title: 'Payment Required',
+				message: 'Technician marked work done. Please complete payment to finalize booking.',
 			});
 			io.to('role_admin').emit('notification:new', {
-				type: 'job_completed',
-				title: 'Job Completed',
-				message: `Booking #${booking.id} was marked completed by technician #${req.user.id}.`,
+				type: 'system_alert',
+				title: 'Payment Pending',
+				message: `Booking #${booking.id} is waiting for customer payment.`,
 			});
 		}
 
-		return res.json({ success: true, message: 'Job completed successfully' });
+		return res.json({
+			success: true,
+			requiresPayment: true,
+			message: 'Work marked done. Waiting for customer payment to finalize completion.',
+		});
 	} catch (error) {
 		console.error('Technician complete booking error:', error);
 		return res.status(500).json({ success: false, message: 'Server error' });

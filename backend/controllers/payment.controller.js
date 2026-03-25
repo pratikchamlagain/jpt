@@ -28,8 +28,8 @@ const getOwnedCompletedBooking = async (bookingId, customerId) => {
     return { error: { code: 404, message: 'Booking not found' } };
   }
 
-  if (booking.status !== 'completed') {
-    return { error: { code: 409, message: 'Payment is allowed only for completed bookings' } };
+  if (!['completed', 'in-progress'].includes(booking.status)) {
+    return { error: { code: 409, message: 'Payment is allowed only after work is marked done' } };
   }
 
   return { booking };
@@ -103,6 +103,10 @@ const markPaymentCompleted = async ({ payment, paymentMethod, transactionId, req
 
   const booking = await Booking.findByPk(payment.booking_id);
   if (booking) {
+    if (booking.status !== 'completed') {
+      await booking.update({ status: 'completed' });
+    }
+
     await Notification.create({
       user_id: booking.customer_id,
       type: 'payment_received',
@@ -146,6 +150,33 @@ const markPaymentCompleted = async ({ payment, paymentMethod, transactionId, req
       });
     }
   }
+};
+
+const ensureProviderOwnership = ({ payment, provider, transactionId }) => {
+  const activeMethod = String(payment.payment_method || '').toLowerCase();
+  const activeTransaction = String(payment.transaction_id || '');
+
+  // If another provider attempt is currently active, reject stale callback verification.
+  if (activeMethod && activeMethod !== 'cash' && activeMethod !== provider) {
+    return {
+      error: {
+        code: 409,
+        message: `Another payment attempt is active via ${activeMethod}. Please retry with ${activeMethod} or re-initiate ${provider}.`,
+      },
+    };
+  }
+
+  // If a transaction id is known and does not match, this callback is stale.
+  if (activeTransaction && transactionId && activeTransaction !== String(transactionId)) {
+    return {
+      error: {
+        code: 409,
+        message: 'Payment attempt mismatch. This callback does not match the active payment attempt.',
+      },
+    };
+  }
+
+  return { ok: true };
 };
 
 const initiateEsewaPayment = async (req, res) => {
@@ -261,11 +292,21 @@ const verifyEsewaPayment = async (req, res) => {
       }
     }
 
-    const transactionUuid = req.body.transaction_uuid || decodedPayload.transaction_uuid || payment.transaction_id;
+    const transactionUuid = req.body.transaction_uuid || decodedPayload.transaction_uuid ||
+      (String(payment.payment_method || '').toLowerCase() === 'esewa' ? payment.transaction_id : null);
     const totalAmount = Number(req.body.total_amount || decodedPayload.total_amount || payment.amount).toFixed(2);
 
     if (!transactionUuid) {
       return res.status(400).json({ success: false, message: 'transaction_uuid is required for eSewa verification' });
+    }
+
+    const providerOwnership = ensureProviderOwnership({
+      payment,
+      provider: 'esewa',
+      transactionId: transactionUuid,
+    });
+    if (providerOwnership.error) {
+      return res.status(providerOwnership.error.code).json({ success: false, message: providerOwnership.error.message });
     }
 
     const lookupUrl = `${statusUrl}?product_code=${encodeURIComponent(productCode)}&total_amount=${encodeURIComponent(totalAmount)}&transaction_uuid=${encodeURIComponent(transactionUuid)}`;
@@ -295,7 +336,7 @@ const verifyEsewaPayment = async (req, res) => {
       });
     }
 
-    await payment.update({ status: 'failed', payment_method: 'esewa' });
+    await payment.update({ status: 'failed', payment_method: 'esewa', transaction_id: transactionUuid });
     return res.status(400).json({
       success: false,
       message: 'eSewa payment verification failed',
@@ -444,9 +485,19 @@ const verifyKhaltiPayment = async (req, res) => {
       return res.status(500).json({ success: false, message: 'Missing KHALTI_SECRET_KEY in env' });
     }
 
-    const pidx = req.body.pidx || req.query.pidx || payment.transaction_id;
+    const pidx = req.body.pidx || req.query.pidx ||
+      (String(payment.payment_method || '').toLowerCase() === 'khalti' ? payment.transaction_id : null);
     if (!pidx) {
       return res.status(400).json({ success: false, message: 'pidx is required for Khalti verification' });
+    }
+
+    const providerOwnership = ensureProviderOwnership({
+      payment,
+      provider: 'khalti',
+      transactionId: pidx,
+    });
+    if (providerOwnership.error) {
+      return res.status(providerOwnership.error.code).json({ success: false, message: providerOwnership.error.message });
     }
 
     const lookupRes = await fetch(lookupUrl, {
@@ -483,7 +534,7 @@ const verifyKhaltiPayment = async (req, res) => {
       });
     }
 
-    await payment.update({ status: 'failed', payment_method: 'khalti' });
+    await payment.update({ status: 'failed', payment_method: 'khalti', transaction_id: pidx });
     return res.status(400).json({
       success: false,
       message: 'Khalti payment verification failed',

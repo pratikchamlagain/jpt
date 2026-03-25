@@ -108,7 +108,9 @@ export default function ChatPage({ job, onBack }) {
       try {
         const res = await chatAPI.getMessages(job._id);
         if (!cancelled) setMessages(res.data.data);
-      } catch {}
+      } catch (error) {
+        console.error('Failed to load chat messages:', error);
+      }
       finally { if (!cancelled) setLoading(false); }
     };
     load();

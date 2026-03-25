@@ -10,16 +10,20 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
 
   useEffect(() => {
     if (isOpen) {
+      setSelectedTechnician('');
+      setError('');
       fetchTechnicians();
     }
-  }, [isOpen]);
+  }, [isOpen, job?.technician?.id]);
 
   const fetchTechnicians = async () => {
     try {
       const response = await adminAPI.getAllTechnicians();
       if (response.data.success) {
         // Filter active technicians
-        const activeTechs = response.data.data.filter(tech => tech.is_active);
+        const activeTechs = response.data.data.filter((tech) =>
+          tech.is_active && Number(tech.id) !== Number(job?.technician?.id)
+        );
         setTechnicians(activeTechs);
       }
     } catch (err) {

@@ -23,10 +23,17 @@ export default function ChatListPage({ onOpenChat }) {
             const r = await chatAPI.getMessages(j._id);
             const msgs = r.data.data;
             previewMap[j._id] = msgs[msgs.length - 1] || null;
-          } catch { previewMap[j._id] = null; }
+          } catch (error) {
+            console.error('Failed to load chat preview:', error);
+            previewMap[j._id] = null;
+          }
         }));
         setPreviews(previewMap);
-      } catch {}
+      } catch (error) {
+        console.error('Failed to load chat list:', error);
+        setActiveJobs([]);
+        setPreviews({});
+      }
       finally { setLoading(false); }
     };
     load();

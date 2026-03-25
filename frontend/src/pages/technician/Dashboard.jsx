@@ -343,8 +343,8 @@ const TechnicianDashboard = () => {
 
   const handleComplete = async (bookingId) => {
     try {
-      await technicianAPI.completeJob(bookingId);
-      toast.success('Job completed');
+      const response = await technicianAPI.completeJob(bookingId);
+      toast.success(response.data?.message || 'Status updated');
       await loadData();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to complete job');

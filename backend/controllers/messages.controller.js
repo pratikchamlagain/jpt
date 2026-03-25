@@ -1,5 +1,13 @@
 const { Op } = require('sequelize');
-const { Conversation, Message, Booking, User } = require('../models');
+const {
+  Conversation,
+  Message,
+  Booking,
+  User,
+  TechnicianSupportConversation,
+  TechnicianSupportMessage,
+  Notification,
+} = require('../models');
 
 const serializeMessage = (msg) => ({
   id: msg.id,
@@ -13,6 +21,21 @@ const serializeMessage = (msg) => ({
 const getConversationScope = (user) => {
   if (user.role === 'admin') return {};
   if (user.role === 'customer') return { customer_id: user.id };
+  if (user.role === 'technician') return { technician_id: user.id };
+  return { id: -1 };
+};
+
+const serializeSupportMessage = (msg) => ({
+  id: msg.id,
+  conversation_id: msg.conversation_id,
+  sender_id: msg.sender_id,
+  message: msg.message,
+  is_read: msg.is_read,
+  created_at: msg.created_at,
+});
+
+const getSupportScope = (user) => {
+  if (user.role === 'admin') return { admin_id: user.id };
   if (user.role === 'technician') return { technician_id: user.id };
   return { id: -1 };
 };
@@ -113,6 +136,13 @@ exports.getConversationMessages = async (req, res) => {
 
 exports.sendConversationMessage = async (req, res) => {
   try {
+    if (req.user.role === 'admin') {
+      return res.status(403).json({
+        success: false,
+        message: 'Admin can view customer-technician conversation only in read-only mode',
+      });
+    }
+
     const conversationId = Number(req.params.id);
     const text = String(req.body.message || '').trim();
 
@@ -164,6 +194,223 @@ exports.sendConversationMessage = async (req, res) => {
     return res.status(201).json({ success: true, data: serializeMessage(created) });
   } catch (error) {
     console.error('Send conversation message error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+exports.listSupportTechnicians = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const technicians = await User.findAll({
+      where: { role: 'technician', is_active: true },
+      attributes: ['id', 'name', 'email', 'phone'],
+      order: [['name', 'ASC']],
+    });
+
+    return res.json({ success: true, data: technicians });
+  } catch (error) {
+    console.error('List support technicians error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+exports.createOrGetSupportConversation = async (req, res) => {
+  try {
+    if (req.user.role !== 'admin') {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const technicianId = Number(req.params.technicianId);
+    const technician = await User.findOne({
+      where: { id: technicianId, role: 'technician' },
+      attributes: ['id', 'name', 'email', 'phone'],
+    });
+
+    if (!technician) {
+      return res.status(404).json({ success: false, message: 'Technician not found' });
+    }
+
+    const [conversation] = await TechnicianSupportConversation.findOrCreate({
+      where: {
+        admin_id: req.user.id,
+        technician_id: technicianId,
+      },
+      defaults: {
+        admin_id: req.user.id,
+        technician_id: technicianId,
+        is_active: true,
+      },
+    });
+
+    if (!conversation.is_active) {
+      conversation.is_active = true;
+      await conversation.save();
+    }
+
+    return res.status(201).json({ success: true, data: conversation });
+  } catch (error) {
+    console.error('Create support conversation error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+exports.listSupportConversations = async (req, res) => {
+  try {
+    if (!['admin', 'technician'].includes(req.user.role)) {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const conversations = await TechnicianSupportConversation.findAll({
+      where: {
+        ...getSupportScope(req.user),
+        is_active: true,
+      },
+      include: [
+        { model: User, as: 'admin', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'technician', attributes: ['id', 'name', 'email'] },
+      ],
+      order: [['last_message_at', 'DESC'], ['updated_at', 'DESC']],
+    });
+
+    const withMeta = await Promise.all(
+      conversations.map(async (conv) => {
+        const [lastMessage, unreadCount] = await Promise.all([
+          TechnicianSupportMessage.findOne({
+            where: { conversation_id: conv.id },
+            order: [['created_at', 'DESC']],
+          }),
+          TechnicianSupportMessage.count({
+            where: {
+              conversation_id: conv.id,
+              sender_id: { [Op.ne]: req.user.id },
+              is_read: false,
+            },
+          }),
+        ]);
+
+        return {
+          ...conv.toJSON(),
+          last_message: lastMessage ? serializeSupportMessage(lastMessage) : null,
+          unread_count: unreadCount,
+        };
+      })
+    );
+
+    return res.json({ success: true, data: withMeta });
+  } catch (error) {
+    console.error('List support conversations error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+exports.getSupportConversationMessages = async (req, res) => {
+  try {
+    const conversationId = Number(req.params.id);
+    const conversation = await TechnicianSupportConversation.findByPk(conversationId);
+
+    if (!conversation) {
+      return res.status(404).json({ success: false, message: 'Support conversation not found' });
+    }
+
+    const isAllowed =
+      (req.user.role === 'admin' && conversation.admin_id === req.user.id) ||
+      (req.user.role === 'technician' && conversation.technician_id === req.user.id);
+
+    if (!isAllowed) {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const messages = await TechnicianSupportMessage.findAll({
+      where: { conversation_id: conversationId },
+      order: [['created_at', 'ASC']],
+    });
+
+    await TechnicianSupportMessage.update(
+      { is_read: true, read_at: new Date() },
+      {
+        where: {
+          conversation_id: conversationId,
+          sender_id: { [Op.ne]: req.user.id },
+          is_read: false,
+        },
+      }
+    );
+
+    return res.json({
+      success: true,
+      data: {
+        conversation_id: conversationId,
+        messages: messages.map(serializeSupportMessage),
+      },
+    });
+  } catch (error) {
+    console.error('Get support conversation messages error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+exports.sendSupportConversationMessage = async (req, res) => {
+  try {
+    const conversationId = Number(req.params.id);
+    const text = String(req.body.message || '').trim();
+
+    if (!text) {
+      return res.status(400).json({ success: false, message: 'Message is required' });
+    }
+
+    const conversation = await TechnicianSupportConversation.findByPk(conversationId);
+    if (!conversation) {
+      return res.status(404).json({ success: false, message: 'Support conversation not found' });
+    }
+
+    const isAllowed =
+      (req.user.role === 'admin' && conversation.admin_id === req.user.id) ||
+      (req.user.role === 'technician' && conversation.technician_id === req.user.id);
+
+    if (!isAllowed) {
+      return res.status(403).json({ success: false, message: 'Forbidden' });
+    }
+
+    const created = await TechnicianSupportMessage.create({
+      conversation_id: conversationId,
+      sender_id: req.user.id,
+      message: text,
+      is_read: false,
+      read_at: null,
+    });
+
+    conversation.last_message_at = new Date();
+    await conversation.save();
+
+    const recipientId = req.user.role === 'admin' ? conversation.technician_id : conversation.admin_id;
+
+    await Notification.create({
+      user_id: recipientId,
+      type: 'support_ticket',
+      title: 'Technician Support Message',
+      message: 'You received a new support message.',
+      icon: 'message-circle',
+      color: 'blue',
+      is_read: false,
+    });
+
+    const io = req.app.get('io');
+    if (io) {
+      const payload = serializeSupportMessage(created);
+      io.to(`support_conversation_${conversationId}`).emit('support:message', payload);
+      io.to(`user_${recipientId}`).emit('notification:new', {
+        type: 'message',
+        title: 'Technician Support Message',
+        message: 'You received a new support message.',
+      });
+    }
+
+    return res.status(201).json({ success: true, data: serializeSupportMessage(created) });
+  } catch (error) {
+    console.error('Send support conversation message error:', error);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };

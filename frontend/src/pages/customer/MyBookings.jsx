@@ -258,6 +258,10 @@ const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMe
   const canRebook = ['completed','cancelled'].includes(normalizedStatus);
   const paymentStatus = booking.payment?.status;
   const hasPaid = paymentStatus === 'completed';
+  const canPayNow = !hasPaid && (
+    normalizedStatus === 'completed' ||
+    (normalizedStatus === 'in-progress' && paymentStatus === 'pending')
+  );
  
   return (
     <div className="bg-white rounded-2xl shadow-md overflow-hidden hover:shadow-lg transition">
@@ -371,13 +375,13 @@ const BookingCard = ({ booking, cancellingId, onCancelClick, onRebookClick, onMe
               <RotateCcw size={16} /> Rebook
             </button>
           )}
-          {normalizedStatus === 'completed' && !hasPaid && (
+          {canPayNow && (
             <button
               type="button"
               onClick={() => onPayClick(booking)}
               className="flex items-center gap-2 bg-blue-600 hover:bg-blue-700 text-white border border-blue-600 px-4 py-2 rounded-lg transition font-semibold text-sm"
             >
-              Pay Now
+              Pay Now (Khalti / eSewa)
             </button>
           )}
           {normalizedStatus === 'completed' && hasPaid && (

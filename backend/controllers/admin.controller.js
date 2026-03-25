@@ -668,6 +668,7 @@ exports.updateBooking = async (req, res) => {
     // Send notifications only when technician changes
     if (isNewAssignment) {
       const serviceName = booking.service?.name || 'service';
+      const io = req.app.get('io');
       // Notify the customer
       await Notification.create({
         user_id: booking.customer_id,
@@ -678,6 +679,13 @@ exports.updateBooking = async (req, res) => {
         color: 'blue',
         is_read: false,
       });
+      if (io) {
+        io.to(`user_${booking.customer_id}`).emit('notification:new', {
+          type: 'technician_assigned',
+          title: 'Technician Assigned',
+          message: `A technician has been assigned to your ${serviceName} booking.`,
+        });
+      }
       // Notify the newly assigned technician
       await Notification.create({
         user_id: technician_id,
@@ -688,6 +696,13 @@ exports.updateBooking = async (req, res) => {
         color: 'green',
         is_read: false,
       });
+      if (io) {
+        io.to(`user_${technician_id}`).emit('notification:new', {
+          type: 'job_accepted',
+          title: 'New Job Assigned',
+          message: `You have been assigned a new ${serviceName} job.`,
+        });
+      }
       // If reassignment — also notify the previous technician their job was taken
       if (previousTechnicianId) {
         await Notification.create({
@@ -699,6 +714,13 @@ exports.updateBooking = async (req, res) => {
           color: 'orange',
           is_read: false,
         });
+        if (io) {
+          io.to(`user_${previousTechnicianId}`).emit('notification:new', {
+            type: 'job_reassigned',
+            title: 'Job Reassigned',
+            message: `The ${serviceName} job has been reassigned by admin.`,
+          });
+        }
       }
     }
     res.json({
