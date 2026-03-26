@@ -29,7 +29,7 @@ export function AuthProvider({ children }) {
   }, []);
 
   const logout = useCallback(() => {
-    console.log("Logout clicked (disabled in demo mode)");
+    return;
   }, []);
 
   const updateUser = useCallback((updates) => {

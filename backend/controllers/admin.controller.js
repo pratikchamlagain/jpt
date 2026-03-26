@@ -498,10 +498,6 @@ exports.createTechnician = async (req, res) => {
 
     const adminId = req.user.id; // Admin who is creating
 
-    console.log('📥 Received technician data:', { 
-      name, email, phone, services: normalizedServices, bank_name, account_number 
-    });
-
     const existingUser = await User.findOne({ where: { email } });
     if (existingUser) {
       return res.status(400).json({ 
@@ -552,18 +548,12 @@ exports.createTechnician = async (req, res) => {
         `,
         text: `Dear ${name},\n\nYou have been registered as a technician on Fixly!\n\nLogin Details:\nEmail: ${email}\nPassword: ${temporaryPassword}\n\nYou can change your password anytime from your profile page.\n\nLogin here: ${loginUrl}\n\nBest regards,\nFixly Admin Team`
       });
-
-      console.log("Welcome email sent to " + email);
     } catch (emailError) {
       console.error('Failed to send welcome email:', emailError.message);
     }
 
-    console.log('✅ Technician created → ID:', technician.id);
-
     if (normalizedServices.length > 0) {
-      console.log('🔗 Assigning services:', normalizedServices);
       await technician.setServices(normalizedServices);
-      console.log('✅ Services assigned');
     }
 
     // 🔔 Notify admin that a new technician was hired

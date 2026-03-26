@@ -548,45 +548,6 @@ const MyBookings = () => {
     if (conversationId) params.set('conversationId', String(conversationId));
     if (bookingId) params.set('bookingId', String(bookingId));
     navigate(`/messages${params.toString() ? `?${params.toString()}` : ''}`);
-    return;
-
-    /*
-    try {
-      setChatLoading(true);
-      setChatOpen(true);
-      setChatText('');
-
-      const targetConversationId = Number(options.conversationId || 0);
-      const targetBookingId = Number(options.bookingId || booking?.id || 0);
-
-      const list = await loadConversationMeta();
-
-      let conversation = null;
-      if (targetConversationId) {
-        conversation = list.find((item) => Number(item.id) === targetConversationId) || null;
-      }
-      if (!conversation && targetBookingId) {
-        conversation = list.find((item) => Number(item.booking_id) === targetBookingId) || null;
-      }
-
-      if (!conversation) {
-        toast('Chat will be available after technician assignment.', { icon: '💬' });
-        setChatOpen(false);
-        return;
-      }
-      setChatConversation(conversation);
-      const msgRes = await messagesAPI.getConversationMessages(conversation.id);
-      setChatMessages(msgRes.data?.data?.messages || []);
-      setConversationMeta((prev) =>
-        prev.map((item) => (item.id === conversation.id ? { ...item, unread_count: 0 } : item))
-      );
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to open chat');
-      setChatOpen(false);
-    } finally {
-      setChatLoading(false);
-    }
-    */
   };
 
   useEffect(() => {

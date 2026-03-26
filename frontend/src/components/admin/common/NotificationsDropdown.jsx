@@ -81,7 +81,6 @@ const NotificationsDropdown = () => {
         const notifs = response.data.data || [];
         setNotifications(notifs);
         setUnreadCount(notifs.filter(n => !n.is_read).length);
-        console.log('✅ Fetched', notifs.length, 'notifications');
       }
     } catch (error) {
       console.error('❌ Error fetching notifications:', error);

@@ -13,8 +13,6 @@ export const connectSocket = (token) => {
     reconnectionAttempts: 5,
     reconnectionDelay: 2000,
   });
-  socket.on('connect', () => console.log('Socket connected:', socket.id));
-  socket.on('disconnect', () => console.log('Socket disconnected'));
   socket.on('connect_error', (e) => console.error('Socket error:', e.message));
   return socket;
 };
