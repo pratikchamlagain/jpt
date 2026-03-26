@@ -2,18 +2,42 @@ import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { paymentAPI } from '../../services/api';
 
+const decodeEsewaData = (rawData) => {
+  if (!rawData) return {};
+  try {
+    let normalized = String(rawData).replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/');
+    const remainder = normalized.length % 4;
+    if (remainder > 0) {
+      normalized = normalized.padEnd(normalized.length + (4 - remainder), '=');
+    }
+    const decoded = atob(normalized);
+    return JSON.parse(decoded);
+  } catch {
+    return {};
+  }
+};
+
+const extractBookingId = (candidate) => {
+  const parsed = Number.parseInt(String(candidate || '').split('?')[0], 10);
+  return Number.isInteger(parsed) && parsed > 0 ? String(parsed) : '';
+};
+
 const PaymentSuccess = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [state, setState] = useState({ loading: true, success: false, message: 'Verifying payment...' });
 
   const payload = useMemo(() => {
-    const provider = (searchParams.get('provider') || '').toLowerCase();
-    const bookingId = searchParams.get('bookingId');
+    const rawProvider = (searchParams.get('provider') || '').toLowerCase();
+    const rawBookingId = searchParams.get('bookingId');
     const data = searchParams.get('data');
     const pidx = searchParams.get('pidx');
-    const transactionUuid = searchParams.get('transaction_uuid');
-    const totalAmount = searchParams.get('total_amount');
+    const decodedEsewa = decodeEsewaData(data);
+
+    const provider = rawProvider || (data ? 'esewa' : (pidx ? 'khalti' : ''));
+    const bookingId = extractBookingId(rawBookingId) || extractBookingId(decodedEsewa.transaction_uuid?.match(/^bk-(\d+)-/)?.[1]);
+    const transactionUuid = searchParams.get('transaction_uuid') || decodedEsewa.transaction_uuid;
+    const totalAmount = searchParams.get('total_amount') || decodedEsewa.total_amount;
 
     return {
       provider,
@@ -58,7 +82,7 @@ const PaymentSuccess = () => {
         setState({
           loading: false,
           success: false,
-          message: error.response?.data?.message || 'Payment verification failed',
+          message: error.response?.data?.message || 'Payment verification failed. Please try again from My Bookings.',
         });
       }
     };

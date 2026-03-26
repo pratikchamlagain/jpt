@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings, DollarSign } from 'lucide-react';
-import { toast } from 'react-hot-toast';
 import NotificationsDropdown from '../../pages/customer/NotificationsDropdown';
 import { getImageUrl } from '../../utils/imageHelper';
 
@@ -39,7 +38,6 @@ const Navbar = () => {
     localStorage.removeItem('user');
     setUser(null);
     setShowDropdown(false);
-    toast.success('Logged out successfully');
     navigate('/');
   };
 

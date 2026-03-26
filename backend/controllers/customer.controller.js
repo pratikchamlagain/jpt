@@ -169,7 +169,38 @@ const getMyPaymentHistory = async (req, res) => {
       order: [['created_at', 'DESC']],
     });
 
-    return res.json({ success: true, data: payments });
+    // Keep one effective payment row per booking. If multiple attempts exist,
+    // prefer completed over pending/failed and then the newest record.
+    const priority = { completed: 3, pending: 2, refunded: 1, failed: 0 };
+    const byBooking = new Map();
+
+    payments.forEach((payment) => {
+      const bookingId = payment.booking?.id;
+      if (!bookingId) {
+        return;
+      }
+
+      const existing = byBooking.get(bookingId);
+      if (!existing) {
+        byBooking.set(bookingId, payment);
+        return;
+      }
+
+      const currentPriority = priority[String(payment.status || '').toLowerCase()] ?? -1;
+      const existingPriority = priority[String(existing.status || '').toLowerCase()] ?? -1;
+      const currentCreated = new Date(payment.created_at || 0).getTime();
+      const existingCreated = new Date(existing.created_at || 0).getTime();
+
+      if (currentPriority > existingPriority || (currentPriority === existingPriority && currentCreated > existingCreated)) {
+        byBooking.set(bookingId, payment);
+      }
+    });
+
+    const effectivePayments = Array.from(byBooking.values()).sort(
+      (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    );
+
+    return res.json({ success: true, data: effectivePayments });
   } catch (error) {
     console.error('Get customer payment history error:', error);
     return res.status(500).json({ success: false, message: 'Server error' });

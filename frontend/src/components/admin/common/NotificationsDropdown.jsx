@@ -94,8 +94,8 @@ const NotificationsDropdown = () => {
   useEffect(() => {
     fetchNotifications();
     
-    // Faster refresh so new notifications appear sooner.
-    const interval = setInterval(() => fetchNotifications(true), 10000);
+    // Fast fallback refresh; socket still handles near-instant updates.
+    const interval = setInterval(() => fetchNotifications(true), 3000);
     return () => clearInterval(interval);
   }, []);
 

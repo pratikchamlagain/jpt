@@ -358,11 +358,14 @@ const TechnicianDashboard = () => {
     const socket = getSocket();
     if (!socket) return;
 
-    const onNotification = (payload) => {
-      if (!payload) return;
-      setNotifications((prev) => [{ ...payload, is_read: false }, ...prev].slice(0, 20));
-      if (payload.type === 'support_ticket') {
-        toast(payload.title || 'New message');
+    const onNotification = async () => {
+      try {
+        const response = await technicianAPI.getNotifications(20);
+        if (response.data?.success) {
+          setNotifications(response.data.data || []);
+        }
+      } catch (error) {
+        console.error('Failed to refresh technician notifications:', error);
       }
     };
 
@@ -376,7 +379,6 @@ const TechnicianDashboard = () => {
       const accepted = response.data?.data || null;
       setAcceptedJob(accepted);
       setActiveTab('jobs');
-      toast.success('You accepted! Customer details unlocked.');
       await loadData();
       await loadConversations(accepted?.id || null);
     } catch (error) {
@@ -387,7 +389,6 @@ const TechnicianDashboard = () => {
   const handleStart = async (bookingId) => {
     try {
       await technicianAPI.startJob(bookingId);
-      toast.success('Job started');
       await loadData();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to start job');
@@ -396,8 +397,7 @@ const TechnicianDashboard = () => {
 
   const handleComplete = async (bookingId) => {
     try {
-      const response = await technicianAPI.completeJob(bookingId);
-      toast.success(response.data?.message || 'Status updated');
+      await technicianAPI.completeJob(bookingId);
       await loadData();
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to complete job');
@@ -428,7 +428,6 @@ const TechnicianDashboard = () => {
     try {
       await technicianAPI.markAllNotificationsRead();
       setNotifications((prev) => prev.map((item) => ({ ...item, is_read: true })));
-      toast.success('All notifications marked as read');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update notifications');
     }
@@ -453,7 +452,6 @@ const TechnicianDashboard = () => {
         account_number: profile.account_number,
         account_holder_name: profile.account_holder_name,
       });
-      toast.success('Profile updated');
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to update profile');
     } finally {
@@ -491,7 +489,6 @@ const TechnicianDashboard = () => {
         currentPassword: passwordForm.currentPassword,
         newPassword: passwordForm.newPassword,
       });
-      toast.success('Password updated successfully');
       setPasswordForm({ currentPassword: '', newPassword: '', confirmPassword: '' });
     } catch (error) {
       toast.error(error.response?.data?.message || 'Failed to change password');

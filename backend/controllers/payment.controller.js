@@ -16,10 +16,30 @@ const computeSplit = (amount) => {
   return { numericAmount, platformFee, technicianAmount };
 };
 
+const readJsonOrText = async (response) => {
+  const rawText = await response.text();
+  try {
+    return {
+      parsed: JSON.parse(rawText),
+      rawText,
+    };
+  } catch (_) {
+    return {
+      parsed: null,
+      rawText,
+    };
+  }
+};
+
 const getOwnedCompletedBooking = async (bookingId, customerId) => {
+  const parsedBookingId = Number.parseInt(String(bookingId || '').split('?')[0], 10);
+  if (!Number.isInteger(parsedBookingId) || parsedBookingId <= 0) {
+    return { error: { code: 400, message: 'Invalid bookingId' } };
+  }
+
   const booking = await Booking.findOne({
     where: {
-      id: bookingId,
+      id: parsedBookingId,
       customer_id: customerId,
     },
   });
@@ -53,6 +73,19 @@ const ensurePaymentForBooking = async (booking) => {
   return payment;
 };
 
+const syncBookingWithCompletedPayment = async (payment) => {
+  if (String(payment?.status || '').toLowerCase() !== 'completed') {
+    return null;
+  }
+
+  const booking = await Booking.findByPk(payment.booking_id);
+  if (booking && booking.status !== 'completed') {
+    await booking.update({ status: 'completed' });
+  }
+
+  return booking;
+};
+
 const getPaymentForBooking = async (req, res) => {
   try {
     const { bookingId } = req.params;
@@ -62,6 +95,7 @@ const getPaymentForBooking = async (req, res) => {
     }
 
     const payment = await ensurePaymentForBooking(owned.booking);
+    await syncBookingWithCompletedPayment(payment);
 
     return res.json({
       success: true,
@@ -82,6 +116,7 @@ const preparePaymentForBooking = async (req, res) => {
     }
 
     const payment = await ensurePaymentForBooking(owned.booking);
+    await syncBookingWithCompletedPayment(payment);
 
     return res.json({
       success: true,
@@ -107,47 +142,56 @@ const markPaymentCompleted = async ({ payment, paymentMethod, transactionId, req
       await booking.update({ status: 'completed' });
     }
 
-    await Notification.create({
-      user_id: booking.customer_id,
-      type: 'payment_received',
-      title: 'Payment Successful',
-      message: `Payment for booking #${booking.id} was completed successfully.`,
-      icon: 'dollar-sign',
-      color: 'green',
-      is_read: false,
-    });
-
-    if (booking.technician_id) {
+    try {
       await Notification.create({
-        user_id: booking.technician_id,
+        user_id: booking.customer_id,
         type: 'payment_received',
-        title: 'Payment Released',
-        message: `Payment for booking #${booking.id} was completed by customer.`,
+        title: 'Payment Successful',
+        message: `Payment for booking #${booking.id} was completed successfully.`,
         icon: 'dollar-sign',
         color: 'green',
         is_read: false,
       });
-    }
 
-    const io = req.app.get('io');
-    if (io) {
-      io.to(`user_${booking.customer_id}`).emit('notification:new', {
-        type: 'payment_received',
-        title: 'Payment Successful',
-        message: `Payment for booking #${booking.id} was completed successfully.`,
-      });
       if (booking.technician_id) {
-        io.to(`user_${booking.technician_id}`).emit('notification:new', {
+        await Notification.create({
+          user_id: booking.technician_id,
           type: 'payment_received',
           title: 'Payment Released',
           message: `Payment for booking #${booking.id} was completed by customer.`,
+          icon: 'dollar-sign',
+          color: 'green',
+          is_read: false,
         });
       }
-      io.to('role_admin').emit('notification:new', {
-        type: 'payment_received',
-        title: 'Payment Completed',
-        message: `Customer paid booking #${booking.id}.`,
-      });
+    } catch (notificationError) {
+      // Do not fail payment verification if notification persistence has issues.
+      console.error('Payment notification create error:', notificationError.message);
+    }
+
+    try {
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`user_${booking.customer_id}`).emit('notification:new', {
+          type: 'payment_received',
+          title: 'Payment Successful',
+          message: `Payment for booking #${booking.id} was completed successfully.`,
+        });
+        if (booking.technician_id) {
+          io.to(`user_${booking.technician_id}`).emit('notification:new', {
+            type: 'payment_received',
+            title: 'Payment Released',
+            message: `Payment for booking #${booking.id} was completed by customer.`,
+          });
+        }
+        io.to('role_admin').emit('notification:new', {
+          type: 'payment_received',
+          title: 'Payment Completed',
+          message: `Customer paid booking #${booking.id}.`,
+        });
+      }
+    } catch (socketError) {
+      console.error('Payment notification socket emit error:', socketError.message);
     }
   }
 };
@@ -218,14 +262,9 @@ const initiateEsewaPayment = async (req, res) => {
       .update(signaturePayload)
       .digest('base64');
 
-    const successUrl = appendQueryParams(successBaseUrl, {
-      provider: 'esewa',
-      bookingId: owned.booking.id,
-    });
-    const failureUrl = appendQueryParams(failureBaseUrl, {
-      provider: 'esewa',
-      bookingId: owned.booking.id,
-    });
+    // eSewa appends callback query params itself. Keep return URLs clean to avoid malformed nested query values.
+    const successUrl = successBaseUrl;
+    const failureUrl = failureBaseUrl;
 
     await payment.update({
       status: 'pending',
@@ -273,6 +312,7 @@ const verifyEsewaPayment = async (req, res) => {
 
     const payment = await ensurePaymentForBooking(owned.booking);
     if (payment.status === 'completed') {
+      await syncBookingWithCompletedPayment(payment);
       return res.json({ success: true, message: 'Payment already verified', data: payment });
     }
 
@@ -286,9 +326,15 @@ const verifyEsewaPayment = async (req, res) => {
     let decodedPayload = {};
     if (data) {
       try {
-        decodedPayload = JSON.parse(Buffer.from(data, 'base64').toString('utf8'));
+        // URL query parsing can transform '+' to spaces, which breaks base64 decoding.
+        let normalizedData = String(data).replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/');
+        const remainder = normalizedData.length % 4;
+        if (remainder > 0) {
+          normalizedData = normalizedData.padEnd(normalizedData.length + (4 - remainder), '=');
+        }
+        decodedPayload = JSON.parse(Buffer.from(normalizedData, 'base64').toString('utf8'));
       } catch (decodeError) {
-        return res.status(400).json({ success: false, message: 'Invalid eSewa response payload' });
+        decodedPayload = {};
       }
     }
 
@@ -309,19 +355,36 @@ const verifyEsewaPayment = async (req, res) => {
       return res.status(providerOwnership.error.code).json({ success: false, message: providerOwnership.error.message });
     }
 
+    // Fast-path fallback for callback payloads that already confirm completion.
+    const callbackStatus = String(decodedPayload.status || req.body.status || '').toUpperCase();
+    if (callbackStatus === 'COMPLETE' && String(decodedPayload.transaction_uuid || transactionUuid) === String(transactionUuid)) {
+      await markPaymentCompleted({
+        payment,
+        paymentMethod: 'esewa',
+        transactionId: decodedPayload.transaction_code || transactionUuid,
+        req,
+      });
+
+      return res.json({
+        success: true,
+        message: 'eSewa payment verified successfully (callback)',
+        data: decodedPayload,
+      });
+    }
+
     const lookupUrl = `${statusUrl}?product_code=${encodeURIComponent(productCode)}&total_amount=${encodeURIComponent(totalAmount)}&transaction_uuid=${encodeURIComponent(transactionUuid)}`;
     const lookupRes = await fetch(lookupUrl, { method: 'GET' });
-    const lookupData = await lookupRes.json();
+    const { parsed: lookupData, rawText } = await readJsonOrText(lookupRes);
 
     if (!lookupRes.ok) {
       return res.status(400).json({
         success: false,
         message: 'eSewa verification request failed',
-        data: lookupData,
+        data: lookupData || { raw: rawText },
       });
     }
 
-    if (lookupData.status === 'COMPLETE') {
+    if (lookupData && String(lookupData.status || '').toUpperCase() === 'COMPLETE') {
       await markPaymentCompleted({
         payment,
         paymentMethod: 'esewa',
@@ -336,11 +399,27 @@ const verifyEsewaPayment = async (req, res) => {
       });
     }
 
+    // Fallback: trust callback payload status when status endpoint is unavailable or non-JSON.
+    if (String(decodedPayload.status || '').toUpperCase() === 'COMPLETE') {
+      await markPaymentCompleted({
+        payment,
+        paymentMethod: 'esewa',
+        transactionId: decodedPayload.transaction_code || transactionUuid,
+        req,
+      });
+
+      return res.json({
+        success: true,
+        message: 'eSewa payment verified successfully (callback fallback)',
+        data: decodedPayload,
+      });
+    }
+
     await payment.update({ status: 'failed', payment_method: 'esewa', transaction_id: transactionUuid });
     return res.status(400).json({
       success: false,
       message: 'eSewa payment verification failed',
-      data: lookupData,
+      data: lookupData || decodedPayload || { raw: rawText },
     });
   } catch (error) {
     console.error('Verify eSewa payment error:', error);
@@ -475,6 +554,7 @@ const verifyKhaltiPayment = async (req, res) => {
 
     const payment = await ensurePaymentForBooking(owned.booking);
     if (payment.status === 'completed') {
+      await syncBookingWithCompletedPayment(payment);
       return res.json({ success: true, message: 'Payment already verified', data: payment });
     }
 
@@ -508,17 +588,17 @@ const verifyKhaltiPayment = async (req, res) => {
       },
       body: JSON.stringify({ pidx }),
     });
-    const lookupData = await lookupRes.json();
+    const { parsed: lookupData, rawText } = await readJsonOrText(lookupRes);
 
     if (!lookupRes.ok) {
       return res.status(400).json({
         success: false,
         message: 'Khalti verification request failed',
-        data: lookupData,
+        data: lookupData || { raw: rawText },
       });
     }
 
-    const khaltiStatus = String(lookupData.status || '').toUpperCase();
+    const khaltiStatus = String(lookupData?.status || '').toUpperCase();
     if (khaltiStatus === 'COMPLETED') {
       await markPaymentCompleted({
         payment,

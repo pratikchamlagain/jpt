@@ -3,6 +3,32 @@ import { adminAPI } from '../../services/api';
 import StatsCard from '../../components/admin/dashboard/StatsCard';
 import { Briefcase, Users, DollarSign, Clock } from 'lucide-react';
 import { formatCurrency } from '../../utils/helpers';
+import {
+  Chart as ChartJS,
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  Tooltip,
+  Legend,
+} from 'chart.js';
+import { Line } from 'react-chartjs-2';
+
+ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Tooltip, Legend);
+
+const getLastMonthKeys = (months) => {
+  const now = new Date();
+  const keys = [];
+  for (let i = months - 1; i >= 0; i -= 1) {
+    const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - i, 1));
+    const monthKey = `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+    keys.push({
+      monthKey,
+      shortLabel: d.toLocaleString('en-US', { month: 'short' }),
+    });
+  }
+  return keys;
+};
 
 const Overview = () => {
   const [stats, setStats] = useState({
@@ -12,6 +38,7 @@ const Overview = () => {
     pendingJobs: 0,
   });
   const [recentJobs, setRecentJobs] = useState([]);
+  const [monthlyFinance, setMonthlyFinance] = useState([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -20,9 +47,10 @@ const Overview = () => {
 
   const fetchData = async () => {
     try {
-      const [statsRes, jobsRes] = await Promise.all([
+      const [statsRes, jobsRes, monthlyRevenueRes] = await Promise.all([
         adminAPI.getStats(),
         adminAPI.getAllBookings({ limit: 5 }),
+        adminAPI.getMonthlyRevenue({ months: 7 }),
       ]);
 
       if (statsRes.data.success) {
@@ -32,11 +60,82 @@ const Overview = () => {
       if (jobsRes.data.success) {
         setRecentJobs(jobsRes.data.data.bookings || []);
       }
+
+      if (monthlyRevenueRes.data?.success) {
+        setMonthlyFinance(monthlyRevenueRes.data.data || []);
+      }
     } catch (error) {
       console.error('Error fetching data:', error);
     } finally {
       setLoading(false);
     }
+  };
+
+  const revenueSeries = (() => {
+    const sourceMap = new Map(monthlyFinance.map((row) => [row.monthKey, row]));
+    const slots = getLastMonthKeys(7).map(({ monthKey, shortLabel }) => {
+      const row = sourceMap.get(monthKey);
+      return {
+        monthKey,
+        shortLabel,
+        amount: Number(row?.platformRevenue || 0),
+        payments: Number(row?.completedPayments || 0),
+      };
+    });
+    return slots;
+  })();
+
+  const revenueChartData = {
+    labels: revenueSeries.map((item) => item.shortLabel),
+    datasets: [
+      {
+        label: 'Platform Revenue (NPR)',
+        data: revenueSeries.map((item) => Number(item.amount || 0)),
+        borderColor: 'rgb(37, 99, 235)',
+        backgroundColor: 'rgba(37, 99, 235, 0.2)',
+        pointBackgroundColor: 'rgb(37, 99, 235)',
+        pointBorderColor: '#fff',
+        pointRadius: 4,
+        pointHoverRadius: 6,
+        borderWidth: 3,
+        tension: 0.35,
+        fill: true,
+      },
+    ],
+  };
+
+  const revenueChartOptions = {
+    responsive: true,
+    maintainAspectRatio: false,
+    plugins: {
+      legend: {
+        display: true,
+        labels: {
+          color: '#334155',
+          font: { size: 12, weight: '600' },
+        },
+      },
+      tooltip: {
+        callbacks: {
+          label: (ctx) => `Revenue: ${formatCurrency(ctx.parsed.y || 0)}`,
+          afterLabel: (ctx) => `Payments: ${revenueSeries[ctx.dataIndex]?.payments || 0}`,
+        },
+      },
+    },
+    scales: {
+      y: {
+        beginAtZero: true,
+        ticks: {
+          color: '#64748b',
+          callback: (value) => formatCurrency(value),
+        },
+        grid: { color: 'rgba(148,163,184,0.2)' },
+      },
+      x: {
+        ticks: { color: '#64748b' },
+        grid: { display: false },
+      },
+    },
   };
 
   const getStatusBadge = (status) => {
@@ -106,21 +205,16 @@ const Overview = () => {
       {/* Revenue Trend Chart */}
       <div className="admin-card-pad">
         <h2 className="admin-section-title mb-6">Revenue Trend</h2>
-        
-        {/* Simple Chart Placeholder */}
-        <div className="h-64 flex items-end justify-around gap-2 px-4">
-          {['May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov'].map((month) => {
-            const height = Math.random() * 80 + 20; // Random height between 20-100%
-            return (
-              <div key={month} className="flex-1 flex flex-col items-center gap-2">
-                <div className="w-full bg-gradient-to-t from-blue-600 to-cyan-400 rounded-t-lg transition-all hover:from-blue-500 hover:to-cyan-300" 
-                     style={{ height: `${height}%` }}>
-                </div>
-                <span className="text-gray-800 text-sm font-medium">{month}</span>
-              </div>
-            );
-          })}
-        </div>
+
+        {revenueSeries.every((item) => item.amount <= 0) ? (
+          <div className="h-64 flex items-center justify-center text-gray-700 text-sm">
+            No completed payments yet. Revenue trend will appear after verified payments.
+          </div>
+        ) : (
+          <div className="h-72 px-2">
+            <Line data={revenueChartData} options={revenueChartOptions} />
+          </div>
+        )}
         
         <div className="mt-4 text-center">
           <p className="text-gray-800 text-sm font-medium">Monthly Revenue Trend (Last 7 Months)</p>

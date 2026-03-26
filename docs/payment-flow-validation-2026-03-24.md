@@ -11,7 +11,7 @@
 - Khalti initiate endpoint: FAIL (HTTP 400, provider request failed due placeholder/invalid test key)
 - Customer payment history endpoint: PASS (HTTP 200)
 - Admin payment history endpoint: PASS (HTTP 200)
-- Frontend production build: PASS
+- Frontend pnproduction build: PASS
 
 ## Notes
 - eSewa secret configured from provided payment note.

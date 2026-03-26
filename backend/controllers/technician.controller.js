@@ -1,6 +1,43 @@
 const { Op } = require('sequelize');
 const { Booking, Service, User, Payment, Notification, Conversation } = require('../models');
 
+const createNotificationIfMissing = async ({
+	userId,
+	type,
+	title,
+	message,
+	icon,
+	color,
+	link,
+	windowMinutes = 15,
+}) => {
+	const threshold = new Date(Date.now() - windowMinutes * 60 * 1000);
+	const existing = await Notification.findOne({
+		where: {
+			user_id: userId,
+			type,
+			message,
+			created_at: { [Op.gte]: threshold },
+		},
+		order: [['created_at', 'DESC']],
+	});
+
+	if (existing) {
+		return existing;
+	}
+
+	return Notification.create({
+		user_id: userId,
+		type,
+		title,
+		message,
+		icon,
+		color,
+		is_read: false,
+		link: link || null,
+	});
+};
+
 const bookingInclude = [
 	{ model: User, as: 'customer', attributes: ['id', 'name', 'phone', 'address'] },
 	{ model: Service, as: 'service', attributes: ['id', 'name', 'icon', 'base_price'] },
@@ -125,20 +162,28 @@ exports.getClosedJobs = async (req, res) => {
 exports.getEarnings = async (req, res) => {
 	try {
 		const technicianId = req.user.id;
-		const completed = await Booking.findAll({
+		const completedPayments = await Payment.findAll({
 			where: {
-				technician_id: technicianId,
 				status: 'completed',
 			},
-			attributes: ['updated_at', 'total_amount'],
+			attributes: ['updated_at', 'technician_amount'],
+			include: [
+				{
+					model: Booking,
+					as: 'booking',
+					attributes: ['id', 'technician_id'],
+					where: { technician_id: technicianId },
+					required: true,
+				},
+			],
 			order: [['updated_at', 'DESC']],
 		});
 
 		const monthlyMap = new Map();
 		let total = 0;
 
-		for (const row of completed) {
-			const earned = Number(row.total_amount || 0) * 0.95;
+		for (const row of completedPayments) {
+			const earned = Number(row.technician_amount || 0);
 			total += earned;
 			const date = new Date(row.updated_at || new Date());
 			const year = date.getFullYear();
@@ -361,14 +406,14 @@ exports.completeJob = async (req, res) => {
 			booking.status = 'completed';
 			await booking.save();
 
-			await Notification.create({
-				user_id: booking.customer_id,
+			const completedMessage = `Booking #${booking.id} is completed and payment is confirmed.`;
+			await createNotificationIfMissing({
+				userId: booking.customer_id,
 				type: 'job_completed',
 				title: 'Job Completed',
-				message: 'Your job is completed and payment is confirmed.',
+				message: completedMessage,
 				icon: 'check-circle',
 				color: 'green',
-				is_read: false,
 			});
 
 			const io = req.app.get('io');
@@ -376,7 +421,7 @@ exports.completeJob = async (req, res) => {
 				io.to(`user_${booking.customer_id}`).emit('notification:new', {
 					type: 'job_completed',
 					title: 'Job Completed',
-					message: 'Your job is completed and payment is confirmed.',
+					message: completedMessage,
 				});
 				io.to('role_admin').emit('notification:new', {
 					type: 'job_completed',
@@ -393,23 +438,39 @@ exports.completeJob = async (req, res) => {
 			await booking.save();
 		}
 
-		await Notification.create({
-			user_id: booking.customer_id,
-			type: 'system_alert',
-			title: 'Payment Required',
-			message: 'Technician marked work done. Please complete payment to finalize booking.',
-			icon: 'wallet',
-			color: 'blue',
-			is_read: false,
+		const paymentRequiredMessage = `Booking #${booking.id}: Technician marked work done. Please complete payment to finalize booking.`;
+		const existingAlert = await Notification.findOne({
+			where: {
+				user_id: booking.customer_id,
+				type: 'system_alert',
+				message: paymentRequiredMessage,
+				is_read: false,
+			},
+			order: [['created_at', 'DESC']],
 		});
+
+		if (!existingAlert) {
+			await createNotificationIfMissing({
+				userId: booking.customer_id,
+				type: 'system_alert',
+				title: 'Payment Required',
+				message: paymentRequiredMessage,
+				icon: 'wallet',
+				color: 'blue',
+				link: '/my-bookings',
+				windowMinutes: 30,
+			});
+		}
 
 		const io = req.app.get('io');
 		if (io) {
-			io.to(`user_${booking.customer_id}`).emit('notification:new', {
-				type: 'system_alert',
-				title: 'Payment Required',
-				message: 'Technician marked work done. Please complete payment to finalize booking.',
-			});
+			if (!existingAlert) {
+				io.to(`user_${booking.customer_id}`).emit('notification:new', {
+					type: 'system_alert',
+					title: 'Payment Required',
+					message: paymentRequiredMessage,
+				});
+			}
 			io.to('role_admin').emit('notification:new', {
 				type: 'system_alert',
 				title: 'Payment Pending',

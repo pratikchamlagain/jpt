@@ -37,7 +37,10 @@ router.delete('/services/:id', adminController.deleteService);
 // Revenue Management
 router.get('/revenue', adminController.getRevenueStats);
 router.get('/revenue/monthly', adminController.getMonthlyRevenue);
+router.get('/finance/overview', adminController.getFinanceOverview);
 router.get('/payments', adminController.getPaymentHistory);
+router.get('/payout-settlements', adminController.getPayoutSettlements);
+router.post('/payout-settlements/settle', adminController.markPayoutSettled);
 
 // Reviews Management
 router.get('/reviews', adminController.getAllReviews);

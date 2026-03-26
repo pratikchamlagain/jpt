@@ -12,6 +12,7 @@ const Conversation = require('./Conversation.model');
 const Message = require('./Message.model');
 const TechnicianSupportConversation = require('./TechnicianSupportConversation.model');
 const TechnicianSupportMessage = require('./TechnicianSupportMessage.model');
+const PayoutSettlement = require('./PayoutSettlement.model');
 const NotificationModel = require('./Notification.model');
 const Notification = NotificationModel(sequelize);
 // Define relationships
@@ -188,6 +189,26 @@ Notification.belongsTo(User, {
   as: 'user'
 });
 
+// Technician payout settlements
+User.hasMany(PayoutSettlement, {
+  foreignKey: 'technician_id',
+  as: 'payoutSettlements'
+});
+PayoutSettlement.belongsTo(User, {
+  foreignKey: 'technician_id',
+  as: 'technician'
+});
+
+// Admin who processed settlement
+User.hasMany(PayoutSettlement, {
+  foreignKey: 'settled_by',
+  as: 'processedPayoutSettlements'
+});
+PayoutSettlement.belongsTo(User, {
+  foreignKey: 'settled_by',
+  as: 'processedBy'
+});
+
 // Admin -> Technician support conversations
 User.hasMany(TechnicianSupportConversation, {
   foreignKey: 'admin_id',
@@ -243,5 +264,6 @@ module.exports = {
   Message,
   TechnicianSupportConversation,
   TechnicianSupportMessage,
+  PayoutSettlement,
   Notification
 };

@@ -474,7 +474,6 @@ const MyBookings = () => {
       const r = await customerAPI.cancelBooking(cancelTarget.id);
       if (r.data.success) {
         setBookings((prev) => prev.map((b) => b.id === cancelTarget.id ? { ...b, status: 'cancelled' } : b));
-        toast.success('Booking canceled successfully');
         closeCancelModal();
       }
     } catch (err) { toast.error(err.response?.data?.message || 'Failed to cancel booking.'); }

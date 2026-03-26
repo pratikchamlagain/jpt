@@ -19,6 +19,7 @@ const HireTechnician = () => {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     fetchServices();
@@ -41,6 +42,7 @@ const HireTechnician = () => {
       [e.target.name]: e.target.value,
     });
     setError('');
+    setSuccess('');
   };
 
   const handleServiceToggle = (serviceId) => {
@@ -51,6 +53,7 @@ const HireTechnician = () => {
         : [...prev.services, serviceId]
     }));
     setError('');
+    setSuccess('');
   };
 
   const handleImageChange = (e) => {
@@ -100,6 +103,7 @@ const HireTechnician = () => {
 
     setLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       // Create FormData for file upload
@@ -120,6 +124,8 @@ const HireTechnician = () => {
       const response = await adminAPI.createTechnician(submitData);
 
       if (response.data.success) {
+        setSuccess('Technician added successfully. Notification sent to admin panel.');
+
         // Don't show success toast - notification will appear in dropdown instead
 
         // Reset form
@@ -156,6 +162,13 @@ const HireTechnician = () => {
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
           <AlertCircle className="text-red-600" size={24} />
           <p className="text-red-700">{error}</p>
+        </div>
+      )}
+
+      {success && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="text-green-600" size={24} />
+          <p className="text-green-700">{success}</p>
         </div>
       )}
 

@@ -111,8 +111,11 @@ export const adminAPI = {
   updateService: (id, data) => api.put(`/admin/services/${id}`, data),
   deleteService: (id) => api.delete(`/admin/services/${id}`),
   getRevenueStats: () => api.get('/admin/revenue'),
-  getMonthlyRevenue: () => api.get('/admin/revenue/monthly'),
+  getMonthlyRevenue: (params) => api.get('/admin/revenue/monthly', { params }),
+  getFinanceOverview: (params) => api.get('/admin/finance/overview', { params }),
   getPaymentHistory: (params) => api.get('/admin/payments', { params }),
+  getPayoutSettlements: (params) => api.get('/admin/payout-settlements', { params }),
+  markPayoutSettled: (data) => api.post('/admin/payout-settlements/settle', data),
   getAllReviews: () => api.get('/admin/reviews'),
   deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
 };

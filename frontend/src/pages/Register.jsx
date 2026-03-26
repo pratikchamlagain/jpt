@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { toast } from 'react-hot-toast';
 import { authAPI } from '../services/api';
 import { Eye, EyeOff, User, Mail, Phone, Lock } from 'lucide-react';
 
@@ -54,7 +53,6 @@ const Register = () => {
       });
 
       if (response.data.success) {
-        toast.success('Account created! Please login.', { duration: 3000 });
         navigate('/login');
       }
     } catch (err) {
