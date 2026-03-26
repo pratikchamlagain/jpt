@@ -19,6 +19,7 @@ const HireTechnician = () => {
   const [services, setServices] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
 
   useEffect(() => {
     fetchServices();
@@ -41,6 +42,7 @@ const HireTechnician = () => {
       [e.target.name]: e.target.value,
     });
     setError('');
+    setSuccess('');
   };
 
   const handleServiceToggle = (serviceId) => {
@@ -51,6 +53,7 @@ const HireTechnician = () => {
         : [...prev.services, serviceId]
     }));
     setError('');
+    setSuccess('');
   };
 
   const handleImageChange = (e) => {
@@ -100,6 +103,7 @@ const HireTechnician = () => {
 
     setLoading(true);
     setError('');
+    setSuccess('');
 
     try {
       // Create FormData for file upload
@@ -120,6 +124,8 @@ const HireTechnician = () => {
       const response = await adminAPI.createTechnician(submitData);
 
       if (response.data.success) {
+        setSuccess('Technician added successfully. Notification sent to admin panel.');
+
         // Don't show success toast - notification will appear in dropdown instead
 
         // Reset form
@@ -156,6 +162,13 @@ const HireTechnician = () => {
         <div className="bg-red-50 border border-red-200 rounded-lg p-4 flex items-center gap-3">
           <AlertCircle className="text-red-600" size={24} />
           <p className="text-red-700">{error}</p>
+        </div>
+      )}
+
+      {success && (
+        <div className="bg-green-50 border border-green-200 rounded-lg p-4 flex items-center gap-3">
+          <AlertCircle className="text-green-600" size={24} />
+          <p className="text-green-700">{success}</p>
         </div>
       )}
 
@@ -197,8 +210,8 @@ const HireTechnician = () => {
                   Remove Photo
                 </button>
               )}
-              <p className="text-gray-500 text-xs mt-2">
-                JPG, PNG or GIF (Max 5MB). Optional - technician can add later.
+              <p className="text-gray-700 text-sm font-medium mt-2">
+                Upload JPG, PNG, or GIF (max 5MB).
               </p>
             </div>
           </div>
@@ -236,6 +249,7 @@ const HireTechnician = () => {
                 className="admin-input"
                 required
               />
+              <p className="text-gray-700 text-sm mt-1">Example: 9876543210</p>
             </div>
 
             <div>
@@ -251,6 +265,7 @@ const HireTechnician = () => {
                 className="admin-input"
                 required
               />
+              <p className="text-gray-700 text-sm mt-1">Default technician password: Technician@123</p>
             </div>
 
             <div>
@@ -315,8 +330,8 @@ const HireTechnician = () => {
               />
             </div>
           </div>
-          <p className="text-gray-500 text-xs mt-2">
-            Bank details needed for monthly salary transfers (95% of earnings after 5% platform fee)
+          <p className="text-gray-700 text-sm mt-2">
+            Bank details are used for monthly payout transfers.
           </p>
         </div>
 
@@ -351,7 +366,7 @@ const HireTechnician = () => {
           <p className="text-gray-800 text-sm">
             Password will be generated upon submission: <strong>Technician@123</strong>
           </p>
-          <p className="text-gray-600 text-xs mt-1">
+          <p className="text-gray-700 text-sm mt-1">
             Technician can change this password after first login
           </p>
         </div>

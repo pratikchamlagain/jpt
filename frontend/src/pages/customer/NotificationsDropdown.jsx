@@ -1,8 +1,10 @@
 // frontend/src/components/customer/NotificationsDropdown.jsx
 
 import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, X, Check, CheckCircle, XCircle, User, Lock, Briefcase, Clock } from 'lucide-react';
 import { customerAPI } from '../../services/api';
+import { getSocket } from '../../services/socket';
 
 const getNotificationIcon = (type) => {
   const map = {
@@ -14,6 +16,7 @@ const getNotificationIcon = (type) => {
     booking_cancelled: XCircle,
     booking_rescheduled: Clock,
     payment_received: CheckCircle,
+    support_ticket: Bell,
     new_review_reminder: Check,
     profile_updated: User,
     password_changed: Lock,
@@ -47,6 +50,9 @@ const formatTime = (createdAt) => {
 };
 
 const NotificationsDropdown = () => {
+  const navigate = useNavigate();
+  const FAST_POLL_MS = 3000;
+  const SLOW_POLL_MS = 10000;
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -87,9 +93,28 @@ const NotificationsDropdown = () => {
   useEffect(() => {
     const token = localStorage.getItem('token');
     if (!token) return;
+
+    const getPollDelay = () => (document.visibilityState === 'visible' ? FAST_POLL_MS : SLOW_POLL_MS);
+
     fetchNotifications();
-    const interval = setInterval(() => fetchNotifications(true), 10000);
-    return () => clearInterval(interval);
+    let interval = setInterval(() => fetchNotifications(true), getPollDelay());
+
+    const handleVisibilityChange = () => {
+      fetchNotifications(true);
+      clearInterval(interval);
+      interval = setInterval(() => fetchNotifications(true), getPollDelay());
+    };
+
+    const handleOnline = () => fetchNotifications(true);
+
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('online', handleOnline);
+    };
   }, []);
 
   useEffect(() => {
@@ -97,6 +122,18 @@ const NotificationsDropdown = () => {
       fetchNotifications();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onNotification = () => {
+      fetchNotifications(true);
+    };
+
+    socket.on('notification:new', onNotification);
+    return () => socket.off('notification:new', onNotification);
+  }, []);
 
   useEffect(() => {
     const handleWindowFocus = () => fetchNotifications(true);
@@ -113,6 +150,24 @@ const NotificationsDropdown = () => {
       setUnreadCount((prev) => Math.max(0, prev - 1));
     } catch (error) {
       console.error('Error marking notification read:', error);
+    }
+  };
+
+  const handleNotificationClick = async (notif) => {
+    if (!notif?.is_read) {
+      await markAsRead(notif.id);
+    }
+
+    const link = notif?.link;
+    if (link) {
+      navigate(link);
+      setIsOpen(false);
+      return;
+    }
+
+    if (notif?.type === 'support_ticket') {
+      navigate('/my-bookings');
+      setIsOpen(false);
     }
   };
 
@@ -195,7 +250,7 @@ const NotificationsDropdown = () => {
               return (
                 <div
                   key={notif.id}
-                  onClick={() => !notif.is_read && markAsRead(notif.id)}
+                  onClick={() => handleNotificationClick(notif)}
                   className={`p-4 hover:bg-gray-50 cursor-pointer transition border-b border-gray-50 last:border-0 ${
                     !notif.is_read ? 'bg-blue-50/50' : ''
                   }`}

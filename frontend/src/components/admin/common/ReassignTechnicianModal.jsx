@@ -10,16 +10,20 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
 
   useEffect(() => {
     if (isOpen) {
+      setSelectedTechnician('');
+      setError('');
       fetchTechnicians();
     }
-  }, [isOpen]);
+  }, [isOpen, job?.technician?.id]);
 
   const fetchTechnicians = async () => {
     try {
       const response = await adminAPI.getAllTechnicians();
       if (response.data.success) {
         // Filter active technicians
-        const activeTechs = response.data.data.filter(tech => tech.is_active);
+        const activeTechs = response.data.data.filter((tech) =>
+          tech.is_active && Number(tech.id) !== Number(job?.technician?.id)
+        );
         setTechnicians(activeTechs);
       }
     } catch (err) {
@@ -69,7 +73,7 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
           {/* Close Button */}
           <button
             onClick={onClose}
-            className="absolute top-4 right-4 text-gray-500 hover:text-gray-700 transition-colors"
+            className="absolute top-4 right-4 text-gray-700 hover:text-gray-900 transition-colors"
           >
             <X size={20} />
           </button>
@@ -81,7 +85,7 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
               Job #{job?.id} - {job?.service?.name}
             </p>
             {job?.technician && (
-              <p className="text-gray-500 text-xs mt-1">
+              <p className="text-gray-700 text-sm mt-1">
                 Current: {job.technician.name}
               </p>
             )}
@@ -102,7 +106,7 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
             
             <div className="space-y-2 max-h-96 overflow-y-auto">
               {technicians.length === 0 ? (
-                <p className="text-gray-500 text-sm text-center py-4">
+                <p className="text-gray-700 text-sm text-center py-4 font-medium">
                   No available technicians
                 </p>
               ) : (
@@ -138,9 +142,9 @@ const ReassignTechnicianModal = ({ job, isOpen, onClose, onSuccess }) => {
                           >
                             {service.name}
                           </span>
-                        )) || <span className="text-gray-500 text-xs">No services</span>}
+                        )) || <span className="text-gray-700 text-sm">No services</span>}
                       </div>
-                      <div className="flex gap-3 mt-1 text-xs text-gray-500">
+                      <div className="flex gap-3 mt-1 text-sm text-gray-700">
                         <span>{tech.total_jobs || 0} jobs</span>
                         <span>★ {tech.rating || '0.0'}</span>
                       </div>

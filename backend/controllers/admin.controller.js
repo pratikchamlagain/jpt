@@ -10,12 +10,177 @@ const {
   Conversation,
   Message,
   Notification,
+  PayoutSettlement,
   sequelize 
 } = require('../models');
 const { Op } = require('sequelize');
-const bcrypt = require('bcryptjs');
 const NotificationService = require('../utils/notifications');
 const { sendEmail } = require('../utils/emailService');
+
+const toNumber = (value) => Number.parseFloat(value || 0);
+
+const getMonthKey = (date) => {
+  const year = date.getUTCFullYear();
+  const month = String(date.getUTCMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+};
+
+const parseMonthKey = (monthKey) => {
+  if (!/^\d{4}-\d{2}$/.test(monthKey)) {
+    return null;
+  }
+
+  const [yearStr, monthStr] = monthKey.split('-');
+  const year = Number.parseInt(yearStr, 10);
+  const month = Number.parseInt(monthStr, 10);
+  if (!year || month < 1 || month > 12) {
+    return null;
+  }
+
+  return { year, month };
+};
+
+const getMonthRange = (monthKey) => {
+  const parsed = parseMonthKey(monthKey);
+  if (!parsed) {
+    return null;
+  }
+
+  const start = new Date(Date.UTC(parsed.year, parsed.month - 1, 1, 0, 0, 0, 0));
+  const end = new Date(Date.UTC(parsed.year, parsed.month, 0, 23, 59, 59, 999));
+  return { start, end };
+};
+
+const formatMonthLabel = (monthKey) => {
+  const range = getMonthRange(monthKey);
+  if (!range) {
+    return monthKey;
+  }
+  return range.start.toLocaleString('default', { month: 'short', year: 'numeric' });
+};
+
+const buildFinanceAggregation = async ({ startDate, endDate }) => {
+  const payments = await Payment.findAll({
+    where: {
+      status: 'completed',
+      created_at: {
+        [Op.between]: [startDate, endDate],
+      },
+    },
+    include: [
+      {
+        model: Booking,
+        as: 'booking',
+        attributes: ['id', 'technician_id'],
+        include: [
+          {
+            model: User,
+            as: 'technician',
+            required: false,
+            attributes: ['id', 'name', 'bank_name', 'account_number', 'account_holder_name'],
+          },
+        ],
+      },
+    ],
+    order: [['created_at', 'ASC']],
+  });
+
+  const monthlyMap = new Map();
+  const technicianMap = new Map();
+  let totalGross = 0;
+  let totalPlatformRevenue = 0;
+  let totalTechnicianPayable = 0;
+
+  payments.forEach((payment) => {
+    const gross = toNumber(payment.amount);
+    const platform = toNumber(payment.platform_fee);
+    const technicianAmount = toNumber(payment.technician_amount);
+    const paymentDate = payment.created_at ? new Date(payment.created_at) : new Date();
+    const monthKey = getMonthKey(paymentDate);
+
+    totalGross += gross;
+    totalPlatformRevenue += platform;
+    totalTechnicianPayable += technicianAmount;
+
+    if (!monthlyMap.has(monthKey)) {
+      monthlyMap.set(monthKey, {
+        monthKey,
+        gross: 0,
+        platformRevenue: 0,
+        technicianPayable: 0,
+        completedPayments: 0,
+      });
+    }
+
+    const monthRow = monthlyMap.get(monthKey);
+    monthRow.gross += gross;
+    monthRow.platformRevenue += platform;
+    monthRow.technicianPayable += technicianAmount;
+    monthRow.completedPayments += 1;
+
+    const technician = payment.booking?.technician;
+    if (technician && technician.id) {
+      const techKey = `${monthKey}:${technician.id}`;
+      if (!technicianMap.has(techKey)) {
+        technicianMap.set(techKey, {
+          monthKey,
+          technicianId: technician.id,
+          technicianName: technician.name,
+          bankName: technician.bank_name || null,
+          accountNumber: technician.account_number || null,
+          accountHolderName: technician.account_holder_name || null,
+          totalJobs: 0,
+          gross: 0,
+          platformFee: 0,
+          technicianAmount: 0,
+        });
+      }
+
+      const techRow = technicianMap.get(techKey);
+      techRow.totalJobs += 1;
+      techRow.gross += gross;
+      techRow.platformFee += platform;
+      techRow.technicianAmount += technicianAmount;
+    }
+  });
+
+  const monthly = Array.from(monthlyMap.values())
+    .sort((a, b) => a.monthKey.localeCompare(b.monthKey))
+    .map((row) => ({
+      monthKey: row.monthKey,
+      label: formatMonthLabel(row.monthKey),
+      gross: Number(row.gross.toFixed(2)),
+      platformRevenue: Number(row.platformRevenue.toFixed(2)),
+      technicianPayable: Number(row.technicianPayable.toFixed(2)),
+      completedPayments: row.completedPayments,
+    }));
+
+  const technicianPayables = Array.from(technicianMap.values())
+    .sort((a, b) => {
+      const monthCmp = a.monthKey.localeCompare(b.monthKey);
+      if (monthCmp !== 0) {
+        return monthCmp;
+      }
+      return a.technicianName.localeCompare(b.technicianName);
+    })
+    .map((row) => ({
+      ...row,
+      gross: Number(row.gross.toFixed(2)),
+      platformFee: Number(row.platformFee.toFixed(2)),
+      technicianAmount: Number(row.technicianAmount.toFixed(2)),
+    }));
+
+  return {
+    summary: {
+      totalGross: Number(totalGross.toFixed(2)),
+      totalPlatformRevenue: Number(totalPlatformRevenue.toFixed(2)),
+      totalTechnicianPayable: Number(totalTechnicianPayable.toFixed(2)),
+      completedPayments: payments.length,
+    },
+    monthly,
+    technicianPayables,
+  };
+};
 
 // @desc    Get dashboard statistics
 // @route   GET /api/admin/stats
@@ -333,10 +498,6 @@ exports.createTechnician = async (req, res) => {
 
     const adminId = req.user.id; // Admin who is creating
 
-    console.log('📥 Received technician data:', { 
-      name, email, phone, services: normalizedServices, bank_name, account_number 
-    });
-
     const existingUser = await User.findOne({ where: { email } });
     if (existingUser) {
       return res.status(400).json({ 
@@ -359,6 +520,7 @@ exports.createTechnician = async (req, res) => {
       phone,
       address,
       role: 'technician',
+      first_login: false,
       is_verified: true,
       is_active: true,
       profile_image,
@@ -379,29 +541,41 @@ exports.createTechnician = async (req, res) => {
           <p><strong>Login Details:</strong><br />
           Email: ${email}<br />
           Password: ${temporaryPassword}</p>
-          <p>Please change your password after first login for security.</p>
+          <p>You can change your password anytime from your profile page.</p>
           <p>Login here: <a href="${loginUrl}">${loginUrl}</a></p>
           <p>Best regards,<br />
           Fixly Admin Team</p>
         `,
-        text: `Dear ${name},\n\nYou have been registered as a technician on Fixly!\n\nLogin Details:\nEmail: ${email}\nPassword: ${temporaryPassword}\n\nPlease change your password after first login for security.\n\nLogin here: ${loginUrl}\n\nBest regards,\nFixly Admin Team`
+        text: `Dear ${name},\n\nYou have been registered as a technician on Fixly!\n\nLogin Details:\nEmail: ${email}\nPassword: ${temporaryPassword}\n\nYou can change your password anytime from your profile page.\n\nLogin here: ${loginUrl}\n\nBest regards,\nFixly Admin Team`
       });
-
-      console.log("Welcome email sent to " + email);
     } catch (emailError) {
       console.error('Failed to send welcome email:', emailError.message);
     }
 
-    console.log('✅ Technician created → ID:', technician.id);
-
     if (normalizedServices.length > 0) {
-      console.log('🔗 Assigning services:', normalizedServices);
       await technician.setServices(normalizedServices);
-      console.log('✅ Services assigned');
     }
 
     // 🔔 Notify admin that a new technician was hired
-    await NotificationService.technicianHired(adminId, name);
+    const hireNotification = await NotificationService.technicianHired(adminId, name);
+
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`user_${adminId}`).emit('notification:new', {
+        id: hireNotification?.id,
+        type: 'technician_hired',
+        title: hireNotification?.title || 'New Technician Hired',
+        message: hireNotification?.message || `${name} has been successfully added to the team`,
+        created_at: hireNotification?.created_at || new Date().toISOString(),
+      });
+      io.to('role_admin').emit('notification:new', {
+        id: hireNotification?.id,
+        type: 'technician_hired',
+        title: hireNotification?.title || 'New Technician Hired',
+        message: hireNotification?.message || `${name} has been successfully added to the team`,
+        created_at: hireNotification?.created_at || new Date().toISOString(),
+      });
+    }
 
     const technicianWithServices = await User.findByPk(technician.id, {
       include: [{
@@ -593,7 +767,6 @@ exports.getBookingById = async (req, res) => {
 exports.updateBookingStatus = async (req, res) => {
   try {
     const { status } = req.body;
-    const adminId = req.user.id;
     
     const booking = await Booking.findByPk(req.params.id, {
       include: [
@@ -609,16 +782,18 @@ exports.updateBookingStatus = async (req, res) => {
       });
     }
 
-    const oldStatus = booking.status;
-    await booking.update({ status });
+    const normalizeStatus = (s) => String(s || '').toLowerCase().replace('_', '-').trim();
+    const normalizedStatus = normalizeStatus(status);
+    const oldStatus = normalizeStatus(booking.status);
+    await booking.update({ status: normalizedStatus });
 
     // Send notifications based on status change
-    if (status === 'completed' && oldStatus !== 'completed') {
-      await NotificationService.jobCompleted(adminId, booking.id, booking.technician?.name || 'Technician');
-    } else if ((status === 'in-progress' || status === 'in_progress') && oldStatus !== 'in-progress') {
-      await NotificationService.jobInProgress(adminId, booking.id, booking.technician?.name || 'Technician');
-    } else if (status === 'cancelled' && oldStatus !== 'cancelled') {
-      await NotificationService.jobCancelled(adminId, booking.id, 'Admin cancelled job');
+    if (normalizedStatus === 'completed' && oldStatus !== 'completed') {
+      await NotificationService.jobCompleted(booking.customer_id, booking.id, booking.technician?.name || 'Technician');
+    } else if (normalizedStatus === 'in-progress' && oldStatus !== 'in-progress') {
+      await NotificationService.jobInProgress(booking.customer_id, booking.id, booking.technician?.name || 'Technician');
+    } else if (normalizedStatus === 'cancelled' && oldStatus !== 'cancelled') {
+      await NotificationService.jobCancelled(booking.customer_id, booking.id, 'Admin cancelled job');
     }
 
     res.json({
@@ -667,6 +842,7 @@ exports.updateBooking = async (req, res) => {
     // Send notifications only when technician changes
     if (isNewAssignment) {
       const serviceName = booking.service?.name || 'service';
+      const io = req.app.get('io');
       // Notify the customer
       await Notification.create({
         user_id: booking.customer_id,
@@ -677,6 +853,13 @@ exports.updateBooking = async (req, res) => {
         color: 'blue',
         is_read: false,
       });
+      if (io) {
+        io.to(`user_${booking.customer_id}`).emit('notification:new', {
+          type: 'technician_assigned',
+          title: 'Technician Assigned',
+          message: `A technician has been assigned to your ${serviceName} booking.`,
+        });
+      }
       // Notify the newly assigned technician
       await Notification.create({
         user_id: technician_id,
@@ -687,6 +870,13 @@ exports.updateBooking = async (req, res) => {
         color: 'green',
         is_read: false,
       });
+      if (io) {
+        io.to(`user_${technician_id}`).emit('notification:new', {
+          type: 'job_accepted',
+          title: 'New Job Assigned',
+          message: `You have been assigned a new ${serviceName} job.`,
+        });
+      }
       // If reassignment — also notify the previous technician their job was taken
       if (previousTechnicianId) {
         await Notification.create({
@@ -698,6 +888,13 @@ exports.updateBooking = async (req, res) => {
           color: 'orange',
           is_read: false,
         });
+        if (io) {
+          io.to(`user_${previousTechnicianId}`).emit('notification:new', {
+            type: 'job_reassigned',
+            title: 'Job Reassigned',
+            message: `The ${serviceName} job has been reassigned by admin.`,
+          });
+        }
       }
     }
     res.json({
@@ -843,29 +1040,22 @@ exports.deleteService = async (req, res) => {
 // @route   GET /api/admin/revenue
 exports.getRevenueStats = async (req, res) => {
   try {
-    const totalRevenue = await Payment.sum('platform_fee', {
-      where: { status: 'completed' }
-    }) || 0;
+    const now = new Date();
+    const startOfAllTime = new Date(Date.UTC(2020, 0, 1, 0, 0, 0, 0));
+    const startOfMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1, 0, 0, 0, 0));
+    const endOfNow = new Date();
 
-    const monthlyRevenue = await Payment.sum('platform_fee', {
-      where: {
-        status: 'completed',
-        created_at: {
-          [Op.gte]: new Date(new Date().setDate(1))
-        }
-      }
-    }) || 0;
-
-    const completedBookings = await Booking.count({
-      where: { status: 'completed' }
-    });
+    const [allTimeAgg, monthlyAgg] = await Promise.all([
+      buildFinanceAggregation({ startDate: startOfAllTime, endDate: endOfNow }),
+      buildFinanceAggregation({ startDate: startOfMonth, endDate: endOfNow }),
+    ]);
 
     res.json({
       success: true,
       data: {
-        totalRevenue: parseFloat(totalRevenue).toFixed(2),
-        monthlyRevenue: parseFloat(monthlyRevenue).toFixed(2),
-        completedBookings
+        totalRevenue: allTimeAgg.summary.totalPlatformRevenue.toFixed(2),
+        monthlyRevenue: monthlyAgg.summary.totalPlatformRevenue.toFixed(2),
+        completedBookings: allTimeAgg.summary.completedPayments,
       }
     });
   } catch (error) {
@@ -882,35 +1072,18 @@ exports.getRevenueStats = async (req, res) => {
 // @route   GET /api/admin/revenue/monthly
 exports.getMonthlyRevenue = async (req, res) => {
   try {
-    const months = [];
-    const revenues = [];
+    const monthsBack = Number.parseInt(req.query.months, 10) || 12;
+    const endOfNow = new Date();
+    const startDate = new Date();
+    startDate.setUTCMonth(startDate.getUTCMonth() - (monthsBack - 1));
+    startDate.setUTCDate(1);
+    startDate.setUTCHours(0, 0, 0, 0);
 
-    for (let i = 11; i >= 0; i--) {
-      const date = new Date();
-      date.setMonth(date.getMonth() - i);
-      
-      const startOfMonth = new Date(date.getFullYear(), date.getMonth(), 1);
-      const endOfMonth = new Date(date.getFullYear(), date.getMonth() + 1, 0);
-
-      const revenue = await Payment.sum('platform_fee', {
-        where: {
-          status: 'completed',
-          created_at: {
-            [Op.between]: [startOfMonth, endOfMonth]
-          }
-        }
-      }) || 0;
-
-      months.push(date.toLocaleString('default', { month: 'short', year: 'numeric' }));
-      revenues.push(parseFloat(revenue).toFixed(2));
-    }
+    const aggregation = await buildFinanceAggregation({ startDate, endDate: endOfNow });
 
     res.json({
       success: true,
-      data: {
-        months,
-        revenues
-      }
+      data: aggregation.monthly,
     });
   } catch (error) {
     console.error('Get monthly revenue error:', error);
@@ -918,6 +1091,61 @@ exports.getMonthlyRevenue = async (req, res) => {
       success: false, 
       message: 'Error fetching monthly revenue',
       error: error.message 
+    });
+  }
+};
+
+// @desc    Get payment history
+// @route   GET /api/admin/payments
+exports.getPaymentHistory = async (req, res) => {
+  try {
+    const { status, method, page = 1, limit = 20 } = req.query;
+    const whereClause = {};
+
+    if (status) whereClause.status = status;
+    if (method) whereClause.payment_method = method;
+
+    const pageNumber = Number.parseInt(page, 10) || 1;
+    const pageSize = Number.parseInt(limit, 10) || 20;
+    const offset = (pageNumber - 1) * pageSize;
+
+    const { count, rows } = await Payment.findAndCountAll({
+      where: whereClause,
+      limit: pageSize,
+      offset,
+      order: [['created_at', 'DESC']],
+      include: [
+        {
+          model: Booking,
+          as: 'booking',
+          attributes: ['id', 'booking_date', 'booking_time', 'status', 'total_amount'],
+          include: [
+            { model: Service, as: 'service', attributes: ['id', 'name', 'icon'] },
+            { model: User, as: 'customer', attributes: ['id', 'name', 'email', 'phone'] },
+            { model: User, as: 'technician', attributes: ['id', 'name', 'email', 'phone'], required: false },
+          ],
+        },
+      ],
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        payments: rows,
+        pagination: {
+          total: count,
+          page: pageNumber,
+          limit: pageSize,
+          totalPages: Math.ceil(count / pageSize),
+        },
+      },
+    });
+  } catch (error) {
+    console.error('Get payment history error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching payment history',
+      error: error.message,
     });
   }
 };
@@ -932,9 +1160,9 @@ exports.getAllReviews = async (req, res) => {
   try {
     const reviews = await Review.findAll({
       include: [
-        { model: User, as: 'reviewer', attributes: ['id', 'name', 'email'] },
-        { model: User, as: 'reviewee', attributes: ['id', 'name', 'email'] },
-        { model: Booking, attributes: ['id', 'status'] }
+        { model: User, as: 'customer', attributes: ['id', 'name', 'email'] },
+        { model: User, as: 'technician', attributes: ['id', 'name', 'email'] },
+        { model: Booking, as: 'booking', attributes: ['id', 'status'] }
       ],
       order: [['created_at', 'DESC']]
     });
@@ -1057,8 +1285,7 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Current password is incorrect' });
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await admin.update({ password: hashedPassword });
+    await admin.update({ password: newPassword });
 
     await Notification.create({
       user_id: adminId,
@@ -1131,5 +1358,207 @@ exports.markAllNotificationsRead = async (req, res) => {
   } catch (error) {
     console.error('Mark all admin notifications read error:', error);
     return res.status(500).json({ success: false, message: 'Error updating notifications', error: error.message });
+  }
+};
+
+// @desc    Get unified finance aggregation for graph + payouts
+// @route   GET /api/admin/finance/overview
+exports.getFinanceOverview = async (req, res) => {
+  try {
+    const monthsBack = Number.parseInt(req.query.months, 10) || 12;
+    const endOfNow = new Date();
+    const startDate = new Date();
+    startDate.setUTCMonth(startDate.getUTCMonth() - (monthsBack - 1));
+    startDate.setUTCDate(1);
+    startDate.setUTCHours(0, 0, 0, 0);
+
+    const aggregation = await buildFinanceAggregation({ startDate, endDate: endOfNow });
+    const monthKeys = aggregation.monthly.map((row) => row.monthKey);
+    const settlements = monthKeys.length > 0
+      ? await PayoutSettlement.findAll({
+          where: {
+            status: 'settled',
+            month_key: { [Op.in]: monthKeys },
+          },
+        })
+      : [];
+
+    const settledTotalsByMonth = settlements.reduce((acc, row) => {
+      const key = row.month_key;
+      acc[key] = (acc[key] || 0) + toNumber(row.technician_amount);
+      return acc;
+    }, {});
+
+    const monthly = aggregation.monthly.map((row) => {
+      const settledAmount = Number((settledTotalsByMonth[row.monthKey] || 0).toFixed(2));
+      return {
+        ...row,
+        settledTechnicianAmount: settledAmount,
+        unsettledTechnicianAmount: Number((row.technicianPayable - settledAmount).toFixed(2)),
+      };
+    });
+
+    return res.json({
+      success: true,
+      data: {
+        summary: aggregation.summary,
+        monthly,
+      },
+    });
+  } catch (error) {
+    console.error('Get finance overview error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching finance overview',
+      error: error.message,
+    });
+  }
+};
+
+// @desc    Get payout settlements for a month
+// @route   GET /api/admin/payout-settlements
+exports.getPayoutSettlements = async (req, res) => {
+  try {
+    const now = new Date();
+    const defaultMonth = getMonthKey(now);
+    const month = typeof req.query.month === 'string' ? req.query.month : defaultMonth;
+    const range = getMonthRange(month);
+
+    if (!range) {
+      return res.status(400).json({ success: false, message: 'Invalid month format. Use YYYY-MM.' });
+    }
+
+    const aggregation = await buildFinanceAggregation({ startDate: range.start, endDate: range.end });
+    const monthPayables = aggregation.technicianPayables.filter((row) => row.monthKey === month);
+
+    const settlements = await PayoutSettlement.findAll({
+      where: { month_key: month },
+      include: [
+        {
+          model: User,
+          as: 'processedBy',
+          attributes: ['id', 'name', 'email'],
+          required: false,
+        },
+      ],
+      order: [['technician_id', 'ASC']],
+    });
+
+    const settlementByTech = new Map(settlements.map((row) => [row.technician_id, row]));
+
+    const payoutRows = monthPayables.map((row) => {
+      const settlement = settlementByTech.get(row.technicianId);
+      return {
+        monthKey: month,
+        technicianId: row.technicianId,
+        technicianName: row.technicianName,
+        bankName: row.bankName,
+        accountNumber: row.accountNumber,
+        accountHolderName: row.accountHolderName,
+        totalJobs: row.totalJobs,
+        gross: row.gross,
+        platformFee: row.platformFee,
+        technicianAmount: row.technicianAmount,
+        status: settlement?.status || 'pending',
+        settledAt: settlement?.settled_at || null,
+        settlementReference: settlement?.settlement_reference || null,
+        notes: settlement?.notes || null,
+        processedBy: settlement?.processedBy || null,
+      };
+    });
+
+    const totals = payoutRows.reduce((acc, row) => {
+      acc.totalTechnicianPayable += row.technicianAmount;
+      if (row.status === 'settled') {
+        acc.totalSettled += row.technicianAmount;
+      }
+      return acc;
+    }, { totalTechnicianPayable: 0, totalSettled: 0 });
+
+    return res.json({
+      success: true,
+      data: {
+        month,
+        monthLabel: formatMonthLabel(month),
+        totals: {
+          totalTechnicianPayable: Number(totals.totalTechnicianPayable.toFixed(2)),
+          totalSettled: Number(totals.totalSettled.toFixed(2)),
+          totalPending: Number((totals.totalTechnicianPayable - totals.totalSettled).toFixed(2)),
+        },
+        technicians: payoutRows,
+      },
+    });
+  } catch (error) {
+    console.error('Get payout settlements error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error fetching payout settlements',
+      error: error.message,
+    });
+  }
+};
+
+// @desc    Mark technician payout as settled
+// @route   POST /api/admin/payout-settlements/settle
+exports.markPayoutSettled = async (req, res) => {
+  try {
+    const { month, technicianId, settlementReference, notes } = req.body;
+    const parsedTechnicianId = Number.parseInt(technicianId, 10);
+
+    if (!month || !/^\d{4}-\d{2}$/.test(month)) {
+      return res.status(400).json({ success: false, message: 'Valid month (YYYY-MM) is required.' });
+    }
+
+    if (!parsedTechnicianId) {
+      return res.status(400).json({ success: false, message: 'Valid technicianId is required.' });
+    }
+
+    const range = getMonthRange(month);
+    if (!range) {
+      return res.status(400).json({ success: false, message: 'Invalid month format. Use YYYY-MM.' });
+    }
+
+    const aggregation = await buildFinanceAggregation({ startDate: range.start, endDate: range.end });
+    const payable = aggregation.technicianPayables.find(
+      (row) => row.monthKey === month && row.technicianId === parsedTechnicianId
+    );
+
+    if (!payable || payable.technicianAmount <= 0) {
+      return res.status(404).json({ success: false, message: 'No payable amount found for this technician and month.' });
+    }
+
+    await PayoutSettlement.upsert({
+      month_key: month,
+      technician_id: parsedTechnicianId,
+      total_jobs: payable.totalJobs,
+      gross_amount: payable.gross,
+      platform_fee: payable.platformFee,
+      technician_amount: payable.technicianAmount,
+      status: 'settled',
+      settled_at: new Date(),
+      settlement_reference: settlementReference || null,
+      notes: notes || null,
+      settled_by: req.user?.id || null,
+    });
+
+    const settlement = await PayoutSettlement.findOne({
+      where: {
+        month_key: month,
+        technician_id: parsedTechnicianId,
+      },
+    });
+
+    return res.json({
+      success: true,
+      message: 'Payout marked as settled successfully.',
+      data: settlement,
+    });
+  } catch (error) {
+    console.error('Mark payout settled error:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Error marking payout settlement',
+      error: error.message,
+    });
   }
 };

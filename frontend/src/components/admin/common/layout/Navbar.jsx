@@ -48,7 +48,7 @@ const Navbar = () => {
         {/* Welcome Section */}
         <div>
           <h2 className="text-blue-700 text-lg font-semibold">Welcome, {adminName}</h2>
-          <p className="text-gray-500 text-sm">{getCurrentDate()}</p>
+          <p className="text-gray-700 text-sm font-medium">{getCurrentDate()}</p>
         </div>
 
         {/* Right Section */}

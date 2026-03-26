@@ -1,15 +1,30 @@
 // backend/server.js
 require('dotenv').config();
 const express = require('express');
+const http = require('http');
 const cors = require('cors');
 const path = require('path');
 const { DataTypes } = require('sequelize');
 const { sequelize } = require('./models');
-const bcrypt = require('bcryptjs');
 const { User, Service } = require('./models');
+const { initSocket } = require('./socket');
 
 const app = express();
+const server = http.createServer(app);
+const io = initSocket(server);
+app.set('io', io);
 const PORT = process.env.PORT || 5000;
+
+server.on('error', (error) => {
+  if (error.code === 'EADDRINUSE') {
+    console.error(`❌ Port ${PORT} is already in use.`);
+    console.error('Close the running backend process or use a different PORT in backend/.env, then restart.');
+    process.exit(1);
+  }
+
+  console.error('❌ Server startup error:', error.message);
+  process.exit(1);
+});
 
 // ────────────────────────────────────────────────
 // Middleware
@@ -29,6 +44,8 @@ app.use('/api/auth', require('./routes/auth.routes'));
 app.use('/api/admin', require('./routes/admin.routes'));
 app.use('/api/customer', require('./routes/customer.routes'));
 app.use('/api/technician', require('./routes/technician.routes'));
+app.use('/api/messages', require('./routes/messages.routes'));
+app.use('/api/payments', require('./routes/payment.routes'));
 
 // Health check
 app.get('/api/health', (req, res) => {
@@ -188,11 +205,11 @@ const autoSetup = async () => {
     const adminExists = await User.findOne({ where: { role: 'admin' } });
     if (!adminExists) {
       console.log('👤 Creating default admin user...');
-      const hashedPassword = await bcrypt.hash('Admin@123', 10);
       await User.create({
         name: 'Admin User',
         email: 'admin@fixly.com',
-        password: hashedPassword,
+        // Password is hashed by the User model hook.
+        password: 'Admin@123',
         phone: '9876543210',
         role: 'admin',
         is_verified: true,
@@ -219,7 +236,7 @@ sequelize.sync({ alter: process.env.DB_SYNC_ALTER === 'true' })
     console.log('✅ Database synced successfully');
     await ensureUsersSchema();
     await autoSetup();
-    app.listen(PORT, () => {
+    server.listen(PORT, () => {
       console.log(`🚀 Server running on http://localhost:${PORT}`);
       console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}`);
       console.log(`🗄️  Database: ${process.env.DB_NAME || 'connected'}`);

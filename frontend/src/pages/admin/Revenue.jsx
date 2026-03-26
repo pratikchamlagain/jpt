@@ -1,87 +1,98 @@
-﻿import { useState, useEffect } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { adminAPI } from '../../services/api';
-import { TrendingUp, Calendar, Users } from 'lucide-react';
+import { Calendar, TrendingUp, Users } from 'lucide-react';
+
+const getDefaultMonth = () => new Date().toISOString().slice(0, 7);
 
 const Revenue = () => {
-  const [revenueData, setRevenueData] = useState({
-    totalRevenue: 0,
-    monthlyRevenue: [],
-    technicianPayouts: []
-  });
   const [loading, setLoading] = useState(true);
+  const [settlingTechId, setSettlingTechId] = useState(null);
+  const [selectedMonth, setSelectedMonth] = useState(getDefaultMonth());
+  const [overview, setOverview] = useState({
+    summary: {
+      totalGross: 0,
+      totalPlatformRevenue: 0,
+      totalTechnicianPayable: 0,
+      completedPayments: 0,
+    },
+    monthly: [],
+  });
+  const [payouts, setPayouts] = useState({
+    month: getDefaultMonth(),
+    monthLabel: '',
+    totals: {
+      totalTechnicianPayable: 0,
+      totalSettled: 0,
+      totalPending: 0,
+    },
+    technicians: [],
+  });
 
-  useEffect(() => {
-    fetchRevenue();
-  }, []);
+  const formatCurrency = (amount) => `NPR ${Number(amount || 0).toLocaleString('en-NP', {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`;
 
-  const fetchRevenue = async () => {
+  const loadData = async (month) => {
+    setLoading(true);
     try {
-      const [monthlyRes, paymentsRes] = await Promise.all([
-        adminAPI.getMonthlyRevenue(),
-        adminAPI.getAllBookings({ status: 'completed' })
+      const [overviewRes, payoutsRes] = await Promise.all([
+        adminAPI.getFinanceOverview({ months: 12 }),
+        adminAPI.getPayoutSettlements({ month }),
       ]);
-      
-      let totalRevenue = 0;
-      const monthlyData = [];
-      const technicianEarnings = {};
 
-      if (monthlyRes.data.success) {
-        const months = monthlyRes.data.data || [];
-        months.forEach(item => {
-          const revenue = parseFloat(item.revenue || 0);
-          totalRevenue += revenue;
-          monthlyData.push({
-            month: new Date(item.month).toLocaleString('default', { month: 'long' }),
-            revenue
-          });
-        });
-      }
-
-      if (paymentsRes.data.success) {
-        const completedJobs = paymentsRes.data.data.bookings || [];
-        completedJobs.forEach(job => {
-          const jobAmount = 2000;
-          const platformFee = jobAmount * 0.05;
-          const technicianEarning = jobAmount * 0.95;
-
-          if (job.technician) {
-            if (!technicianEarnings[job.technician.id]) {
-              technicianEarnings[job.technician.id] = {
-                name: job.technician.name,
-                totalJobs: 0,
-                totalEarnings: 0,
-                platformFees: 0
-              };
-            }
-            technicianEarnings[job.technician.id].totalJobs += 1;
-            technicianEarnings[job.technician.id].totalEarnings += technicianEarning;
-            technicianEarnings[job.technician.id].platformFees += platformFee;
-          }
-        });
-      }
-
-      setRevenueData({
-        totalRevenue,
-        monthlyRevenue: monthlyData,
-        technicianPayouts: Object.values(technicianEarnings)
-      });
+      setOverview(overviewRes.data?.data || overview);
+      setPayouts(payoutsRes.data?.data || payouts);
     } catch (error) {
-      console.error('Error fetching revenue:', error);
-      setRevenueData({
-        totalRevenue: 0,
-        monthlyRevenue: [],
-        technicianPayouts: []
+      console.error('Failed to load finance data:', error);
+      setOverview({
+        summary: {
+          totalGross: 0,
+          totalPlatformRevenue: 0,
+          totalTechnicianPayable: 0,
+          completedPayments: 0,
+        },
+        monthly: [],
+      });
+      setPayouts({
+        month,
+        monthLabel: '',
+        totals: {
+          totalTechnicianPayable: 0,
+          totalSettled: 0,
+          totalPending: 0,
+        },
+        technicians: [],
       });
     } finally {
       setLoading(false);
     }
   };
 
-  const formatCurrency = (amount) => {
-    return `रू ${amount.toLocaleString('en-NP', { 
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2 
-    })}`;
+  useEffect(() => {
+    loadData(selectedMonth);
+  }, [selectedMonth]);
+
+  const maxPlatformRevenue = useMemo(() => {
+    return overview.monthly.reduce((max, item) => Math.max(max, item.platformRevenue || 0), 0);
+  }, [overview.monthly]);
+
+  const handleMarkSettled = async (technicianId) => {
+    const settlementReference = window.prompt('Settlement reference (optional):', '') || '';
+    setSettlingTechId(technicianId);
+    try {
+      await adminAPI.markPayoutSettled({
+        month: selectedMonth,
+        technicianId,
+        settlementReference,
+      });
+      await loadData(selectedMonth);
+    } catch (error) {
+      console.error('Failed to mark payout settled:', error);
+      window.alert(error.response?.data?.message || 'Failed to mark payout as settled.');
+    } finally {
+      setSettlingTechId(null);
+    }
   };
 
   if (loading) {
@@ -92,142 +103,149 @@ const Revenue = () => {
     );
   }
 
-  const hasRevenue = revenueData.monthlyRevenue.length > 0;
-  const hasPayouts = revenueData.technicianPayouts.length > 0;
-
   return (
-    <div className="admin-page">
+    <div className="admin-page space-y-6">
       <div>
-        <h1 className="admin-page-title mb-2">Revenue Breakdown</h1>
-        <p className="admin-page-subtitle">Track platform earnings and financial metrics</p>
+        <h1 className="admin-page-title mb-2">Revenue and Payouts</h1>
+        <p className="admin-page-subtitle">Graph and settlements are now driven by the same completed payment aggregation.</p>
       </div>
 
-      {/* Platform Revenue */}
-      <div className="admin-card p-6">
-        <div className="flex items-center gap-4 mb-2">
-          <div className="w-16 h-16 rounded-full bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center text-white text-3xl font-bold">
-            रू
-          </div>
-          <div>
-            <p className="text-gray-600 text-sm">Platform Revenue (5% Commission)</p>
-            <h2 className="text-4xl font-bold text-gray-900">
-              {formatCurrency(revenueData.totalRevenue)}
-            </h2>
-          </div>
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <div className="admin-card p-4">
+          <p className="text-sm text-gray-600">Gross Collections</p>
+          <p className="text-2xl font-bold text-gray-900">{formatCurrency(overview.summary.totalGross)}</p>
         </div>
-
-        <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-          <p className="text-gray-800 text-sm">
-            <strong>How it works:</strong> Fixly takes 5% commission from each completed job.
-            Technicians receive 95% at month-end via their bank accounts.
-          </p>
+        <div className="admin-card p-4">
+          <p className="text-sm text-gray-600">Platform Revenue (5%)</p>
+          <p className="text-2xl font-bold text-green-700">{formatCurrency(overview.summary.totalPlatformRevenue)}</p>
+        </div>
+        <div className="admin-card p-4">
+          <p className="text-sm text-gray-600">Technician Payable (95%)</p>
+          <p className="text-2xl font-bold text-blue-700">{formatCurrency(overview.summary.totalTechnicianPayable)}</p>
+        </div>
+        <div className="admin-card p-4">
+          <p className="text-sm text-gray-600">Completed Payments</p>
+          <p className="text-2xl font-bold text-gray-900">{overview.summary.completedPayments}</p>
         </div>
       </div>
 
-      {/* Monthly Revenue */}
       <div className="admin-card-pad">
-        <div className="flex items-center gap-2 mb-6">
-          <Calendar size={24} className="text-blue-600" />
-          <h2 className="admin-section-title">Monthly Platform Earnings (5%)</h2>
+        <div className="flex items-center gap-2 mb-4">
+          <TrendingUp size={22} className="text-blue-600" />
+          <h2 className="admin-section-title">Monthly Graph Source (Completed Payments)</h2>
         </div>
 
-        {!hasRevenue ? (
+        {overview.monthly.length === 0 ? (
           <div className="text-center py-12">
-            <TrendingUp size={64} className="mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-600 text-lg mb-2">No revenue data yet</p>
-            <p className="text-gray-500 text-sm">
-              Revenue will be tracked month by month as jobs are completed
-            </p>
+            <TrendingUp size={56} className="mx-auto text-gray-300 mb-3" />
+            <p className="text-gray-800 text-lg mb-2">No completed payments yet</p>
+            <p className="text-gray-600 text-sm">This graph will populate as soon as a payment is verified.</p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {revenueData.monthlyRevenue.map((item, index) => (
-              <div 
-                key={index}
-                className="flex items-center justify-between p-4 bg-gray-50 hover:bg-blue-50 rounded-lg border border-gray-200 transition-colors"
-              >
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-cyan-500 flex items-center justify-center text-white font-bold">
-                    {item.month.substring(0, 3)}
+          <div className="space-y-3">
+            {overview.monthly.map((item) => {
+              const widthPercent = maxPlatformRevenue > 0
+                ? Math.max(6, Math.round((item.platformRevenue / maxPlatformRevenue) * 100))
+                : 6;
+
+              return (
+                <div key={item.monthKey} className="p-4 border border-gray-200 rounded-lg bg-gray-50">
+                  <div className="flex items-center justify-between mb-2">
+                    <p className="font-semibold text-gray-900">{item.label}</p>
+                    <p className="text-sm text-gray-600">{item.completedPayments} payments</p>
                   </div>
-                  <div>
-                    <p className="text-gray-800 font-semibold">{item.month}</p>
-                    <p className="text-gray-600 text-sm">5% platform commission</p>
+
+                  <div className="h-3 bg-gray-200 rounded-full overflow-hidden mb-3">
+                    <div className="h-3 bg-gradient-to-r from-emerald-500 to-green-600" style={{ width: `${widthPercent}%` }} />
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-sm">
+                    <p className="text-gray-700">Gross: <span className="font-semibold">{formatCurrency(item.gross)}</span></p>
+                    <p className="text-gray-700">Platform: <span className="font-semibold text-green-700">{formatCurrency(item.platformRevenue)}</span></p>
+                    <p className="text-gray-700">Technician payable: <span className="font-semibold text-blue-700">{formatCurrency(item.technicianPayable)}</span></p>
                   </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-2xl font-bold text-green-700">
-                    {formatCurrency(item.revenue)}
-                  </p>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
 
-      {/* Technician Payouts */}
       <div className="admin-card-pad">
-        <div className="flex items-center gap-2 mb-6">
-          <Users size={24} className="text-blue-600" />
-          <h2 className="admin-section-title">Technician Monthly Payouts (95%)</h2>
+        <div className="flex items-center justify-between gap-4 mb-4 flex-wrap">
+          <div className="flex items-center gap-2">
+            <Users size={22} className="text-blue-600" />
+            <h2 className="admin-section-title">Monthly Technician Settlement</h2>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Calendar size={18} className="text-gray-600" />
+            <input
+              type="month"
+              value={selectedMonth}
+              onChange={(e) => setSelectedMonth(e.target.value)}
+              className="border border-gray-300 rounded px-3 py-2 text-sm"
+            />
+          </div>
         </div>
 
-        {!hasPayouts ? (
-          <div className="text-center py-12">
-            <Users size={64} className="mx-auto text-gray-300 mb-4" />
-            <p className="text-gray-600 text-lg mb-2">No payouts yet</p>
-            <p className="text-gray-500 text-sm">
-              Technician earnings will appear here once jobs are completed
-            </p>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
+          <div className="p-3 rounded-lg border border-gray-200 bg-white">
+            <p className="text-xs text-gray-600">Total Payable ({payouts.monthLabel || selectedMonth})</p>
+            <p className="text-lg font-bold text-gray-900">{formatCurrency(payouts.totals.totalTechnicianPayable)}</p>
           </div>
+          <div className="p-3 rounded-lg border border-green-200 bg-green-50">
+            <p className="text-xs text-green-700">Settled</p>
+            <p className="text-lg font-bold text-green-700">{formatCurrency(payouts.totals.totalSettled)}</p>
+          </div>
+          <div className="p-3 rounded-lg border border-amber-200 bg-amber-50">
+            <p className="text-xs text-amber-700">Pending</p>
+            <p className="text-lg font-bold text-amber-700">{formatCurrency(payouts.totals.totalPending)}</p>
+          </div>
+        </div>
+
+        {payouts.technicians.length === 0 ? (
+          <p className="text-sm text-gray-600">No technician payouts found for this month.</p>
         ) : (
-          <div className="space-y-4">
-            {revenueData.technicianPayouts.map((tech, index) => (
-              <div 
-                key={index}
-                className="p-4 bg-gray-50 rounded-lg border border-gray-200"
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold">
-                      {tech.name.charAt(0)}
-                    </div>
-                    <div>
-                      <p className="text-gray-800 font-semibold">{tech.name}</p>
-                      <p className="text-gray-600 text-sm">{tech.totalJobs} completed jobs</p>
-                    </div>
+          <div className="space-y-3">
+            {payouts.technicians.map((tech) => (
+              <div key={tech.technicianId} className="border border-gray-200 rounded-lg p-4 bg-white">
+                <div className="flex items-start justify-between gap-3 flex-wrap">
+                  <div>
+                    <p className="font-semibold text-gray-900">{tech.technicianName}</p>
+                    <p className="text-sm text-gray-600">{tech.totalJobs} completed jobs</p>
+                    <p className="text-sm text-gray-600">Bank: {tech.bankName || 'Not set'} / {tech.accountNumber || 'Not set'}</p>
                   </div>
                   <div className="text-right">
-                    <p className="text-2xl font-bold text-green-700">
-                      {formatCurrency(tech.totalEarnings)}
-                    </p>
-                    <p className="text-gray-600 text-xs">To be transferred</p>
+                    <p className="text-sm text-gray-600">Payable</p>
+                    <p className="text-xl font-bold text-blue-700">{formatCurrency(tech.technicianAmount)}</p>
+                    <p className="text-xs text-gray-500">Platform fee: {formatCurrency(tech.platformFee)}</p>
                   </div>
                 </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-gray-700">Platform Fee (5%):</span>
-                  <span className="text-yellow-700 font-medium">
-                    {formatCurrency(tech.platformFees)}
-                  </span>
+
+                <div className="mt-3 flex items-center justify-between gap-3 flex-wrap">
+                  <div className="text-sm">
+                    <span className={`font-semibold ${tech.status === 'settled' ? 'text-green-700' : 'text-amber-700'}`}>
+                      {tech.status === 'settled' ? 'Settled' : 'Pending'}
+                    </span>
+                    {tech.settlementReference ? ` - Ref: ${tech.settlementReference}` : ''}
+                  </div>
+
+                  {tech.status !== 'settled' && (
+                    <button
+                      type="button"
+                      disabled={settlingTechId === tech.technicianId}
+                      onClick={() => handleMarkSettled(tech.technicianId)}
+                      className="px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-blue-300 text-white rounded text-sm font-medium"
+                    >
+                      {settlingTechId === tech.technicianId ? 'Saving...' : 'Mark Settled'}
+                    </button>
+                  )}
                 </div>
               </div>
             ))}
           </div>
         )}
-      </div>
-
-      {/* Info Card */}
-      <div className="admin-card-pad bg-blue-50 border-blue-200">
-        <h3 className="text-gray-800 font-bold mb-3">Revenue Example</h3>
-        <div className="space-y-2 text-gray-700 text-sm">
-          <p>Job Amount: रू 2,000</p>
-          <p>Platform Fee (5%): <span className="text-green-700 font-bold">रू 100</span></p>
-          <p>Technician Gets (95%): <span className="text-blue-700 font-bold">रू 1,900</span></p>
-          <p className="mt-3 pt-3 border-t border-gray-200">
-            End of month: रू 1,900 x number of jobs, transferred to technician's bank
-          </p>
-        </div>
       </div>
     </div>
   );

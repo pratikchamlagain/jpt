@@ -84,7 +84,7 @@
   }
 
   .admin-input {
-    @apply w-full bg-white border border-gray-300 rounded-lg px-4 py-3 text-gray-800 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500;
+    @apply w-full bg-white border border-gray-300 rounded-lg px-4 py-3 text-gray-800 placeholder:text-gray-500 placeholder:font-medium focus:outline-none focus:ring-2 focus:ring-blue-500;
   }
 
   .btn-danger {

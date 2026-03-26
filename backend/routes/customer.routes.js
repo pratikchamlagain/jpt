@@ -7,6 +7,7 @@ const {
   getServices,
   createBooking,
   getMyBookings,
+  getMyPaymentHistory,
   cancelBooking,
   updateProfile,
   changePassword,
@@ -23,6 +24,7 @@ router.get('/services', getServices);
 // Bookings
 router.post('/bookings', protect, authorizeRoles('customer'), upload.single('photo'), createBooking);
 router.get('/bookings', protect, authorizeRoles('customer'), getMyBookings);
+router.get('/payments', protect, authorizeRoles('customer'), getMyPaymentHistory);
 router.put('/bookings/:id/cancel', protect, authorizeRoles('customer'), cancelBooking);
 
 // Profile

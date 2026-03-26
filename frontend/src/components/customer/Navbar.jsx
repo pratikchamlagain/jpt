@@ -1,7 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings } from 'lucide-react';
-import { toast } from 'react-hot-toast';
+import { User, LogOut, ChevronDown, Menu, X, BookOpen, Settings, DollarSign } from 'lucide-react';
 import NotificationsDropdown from '../../pages/customer/NotificationsDropdown';
 import { getImageUrl } from '../../utils/imageHelper';
 
@@ -39,7 +38,6 @@ const Navbar = () => {
     localStorage.removeItem('user');
     setUser(null);
     setShowDropdown(false);
-    toast.success('Logged out successfully');
     navigate('/');
   };
 
@@ -49,18 +47,22 @@ const Navbar = () => {
       : 'text-gray-700 hover:text-blue-600';
 
   const navLinks = [
-    { to: '/home', label: 'Home' },
+    { to: '/', label: 'Home' },
     { to: '/services', label: 'Services' },
     { to: '/my-bookings', label: 'My Bookings' },
+    ...(user?.role === 'customer' ? [{ to: '/messages', label: 'Messages' }] : []),
+    ...(user?.role === 'customer' ? [{ to: '/payment-history', label: 'Payments' }] : []),
     { to: '/contact', label: 'Contact' },
   ];
+
+  const logoTarget = user?.role === 'customer' ? '/home' : '/';
 
   return (
     <nav className="bg-white shadow-md fixed w-full top-0 left-0 z-50">
       <div className="container mx-auto px-4 py-3 flex justify-between items-center">
         {/* Logo */}
-        <Link to="/" className="flex items-center gap-2">
-          <span className="text-2xl">🔧</span>
+        <Link to={logoTarget} className="flex items-center gap-2">
+          <img src="/fixly-logo.jpeg" alt="Fixly" className="w-9 h-9 object-contain rounded-lg" />
           <span className="text-2xl font-bold text-blue-600">Fixly</span>
         </Link>
 
@@ -127,6 +129,24 @@ const Navbar = () => {
                     </Link>
 
                     {/* My Profile */}
+                    <Link
+                      to="/messages"
+                      onClick={() => setShowDropdown(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                    >
+                      <BookOpen size={16} />
+                      Messages
+                    </Link>
+
+                    <Link
+                      to="/payment-history"
+                      onClick={() => setShowDropdown(false)}
+                      className="flex items-center gap-3 px-4 py-2.5 text-gray-700 hover:bg-blue-50 hover:text-blue-600 transition text-sm"
+                    >
+                      <DollarSign size={16} />
+                      Payment History
+                    </Link>
+
                     <Link
                       to="/profile"
                       onClick={() => setShowDropdown(false)}
@@ -196,6 +216,20 @@ const Navbar = () => {
                 <p className="text-gray-600 text-sm mb-3">
                   Logged in as <strong>{user.name}</strong>
                 </p>
+                <Link
+                  to="/messages"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2 text-gray-700 font-medium"
+                >
+                  Messages
+                </Link>
+                <Link
+                  to="/payment-history"
+                  onClick={() => setMobileOpen(false)}
+                  className="block py-2 text-gray-700 font-medium"
+                >
+                  Payment History
+                </Link>
                 <Link
                   to="/profile"
                   onClick={() => setMobileOpen(false)}

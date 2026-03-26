@@ -1,16 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BrowserRouter, Navigate, Outlet, Route, Routes,
-  useLocation, useNavigate,
+  useLocation,
 } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 
-import Landing from './pages/customer/Landing.jsx';
 import Home from './pages/customer/Home.jsx';
 import Services from './pages/customer/Services.jsx';
 import MyBookings from './pages/customer/MyBookings.jsx';
+import CustomerMessages from './pages/customer/Messages.jsx';
 import Contact from './pages/customer/Contact.jsx';
 import Profile from './pages/customer/Profile.jsx';
+import PaymentSuccess from './pages/customer/PaymentSuccess.jsx';
+import PaymentFailure from './pages/customer/PaymentFailure.jsx';
+import PaymentHistory from './pages/customer/PaymentHistory.jsx';
 
 import Login from './pages/Login.jsx';
 import Register from './pages/Register.jsx';
@@ -24,11 +27,14 @@ import AllTechnicians from './pages/admin/AllTeachnicians.jsx';
 import HireTechnician from './pages/admin/HireTechnician.jsx';
 import Messages from './pages/admin/Messages.jsx';
 import Revenue from './pages/admin/Revenue.jsx';
+import Payments from './pages/admin/Payments.jsx';
 import Settings from './pages/admin/Settings.jsx';
+import TechnicianDashboard from './pages/technician/Dashboard.jsx';
 
 import Navbar from './components/customer/Navbar.jsx';
 import Footer from './components/customer/Footer.jsx';
 import BookingModal from './components/customer/BookingModal.jsx';
+import { connectSocket, disconnectSocket } from './services/socket';
 
 const getStoredUser = () => {
   try { return JSON.parse(localStorage.getItem('user') || 'null'); }
@@ -38,7 +44,7 @@ const getStoredUser = () => {
 const getRoleHome = (role) => {
   if (role === 'admin') return '/admin/dashboard';
   if (role === 'technician') return '/technician/dashboard';
-  return '/home';
+  return '/';
 };
 
 const useAuth = () => {
@@ -77,13 +83,6 @@ const useAuth = () => {
   return { ...auth, logout, refreshAuth: () => setAuth(readAuth()) };
 };
 
-// / → Landing for visitors, redirect to dashboard if already logged in
-const RootRoute = ({ auth }) => {
-  const liveUser = getStoredUser() || auth?.user;
-  if (liveUser?.role) return <Navigate to={getRoleHome(liveUser.role)} replace />;
-  return <Landing />;
-};
-
 const CustomerOrPublicRoute = ({ children, auth }) => {
   const liveUser = getStoredUser() || auth?.user;
   if (liveUser?.role && liveUser.role !== 'customer')
@@ -91,36 +90,11 @@ const CustomerOrPublicRoute = ({ children, auth }) => {
   return children;
 };
 
-const TechnicianPlaceholder = () => {
-  const navigate = useNavigate();
-  const handleLogout = () => {
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
-    navigate('/');
-  };
-  return (
-    <div className="min-h-screen bg-gradient-fixly flex items-center justify-center p-6">
-      <div className="glass-card w-full max-w-xl p-10 text-center border border-white/20">
-        <div className="text-5xl mb-4">🛠️</div>
-        <h1 className="text-4xl font-bold text-white mb-3">Technician Dashboard</h1>
-        <p className="text-white/80 text-lg mb-2">Coming soon</p>
-        <p className="text-white/60 mb-8">Being prepared by Nikshan.</p>
-        <div className="flex items-center justify-center gap-3">
-          <button onClick={() => navigate('/')} className="btn-secondary px-5 py-3">Home</button>
-          <button onClick={handleLogout} className="btn-primary px-5 py-3">Logout</button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
 const ProtectedRoute = ({ allowedRoles, children, auth }) => {
   const location = useLocation();
   const liveToken = localStorage.getItem('token') || auth?.token;
   const liveUser = getStoredUser() || auth?.user;
   if (!liveToken || !liveUser) return <Navigate to="/login" replace state={{ from: location }} />;
-  if (liveUser.role === 'technician' && liveUser.first_login && location.pathname !== '/reset-password')
-    return <Navigate to="/reset-password" replace />;
   if (allowedRoles && !allowedRoles.includes(liveUser.role))
     return <Navigate to={getRoleHome(liveUser.role)} replace />;
   return children;
@@ -156,14 +130,24 @@ function App() {
 
   const modalService = useMemo(() => selectedService || null, [selectedService]);
 
+  useEffect(() => {
+    if (auth?.token) {
+      connectSocket(auth.token);
+    } else {
+      disconnectSocket();
+    }
+    return () => disconnectSocket();
+  }, [auth?.token]);
+
   return (
     <BrowserRouter>
       <Routes>
-        <Route path="/" element={<RootRoute auth={auth} />} />
+        {/* Redirect /home to / */}
+        <Route path="/home" element={<Navigate to="/" replace />} />
 
         {/* Customer pages — with Navbar + Footer */}
         <Route element={<PublicLayout onServiceClick={handleServiceClick} />}>
-          <Route path="/home" element={
+          <Route path="/" element={
             <CustomerOrPublicRoute auth={auth}>
               <Home onServiceClick={handleServiceClick} />
             </CustomerOrPublicRoute>
@@ -183,9 +167,29 @@ function App() {
               <MyBookings />
             </CustomerProtectedRoute>
           } />
+          <Route path="/messages" element={
+            <CustomerProtectedRoute auth={auth}>
+              <CustomerMessages />
+            </CustomerProtectedRoute>
+          } />
           <Route path="/profile" element={
             <CustomerProtectedRoute auth={auth}>
               <Profile />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/payment-history" element={
+            <CustomerProtectedRoute auth={auth}>
+              <PaymentHistory />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/payment/success" element={
+            <CustomerProtectedRoute auth={auth}>
+              <PaymentSuccess />
+            </CustomerProtectedRoute>
+          } />
+          <Route path="/payment/failure" element={
+            <CustomerProtectedRoute auth={auth}>
+              <PaymentFailure />
             </CustomerProtectedRoute>
           } />
         </Route>
@@ -209,13 +213,14 @@ function App() {
           <Route path="hire" element={<HireTechnician />} />
           <Route path="messages" element={<Messages />} />
           <Route path="revenue" element={<Revenue />} />
+          <Route path="payments" element={<Payments />} />
           <Route path="settings" element={<Settings />} />
         </Route>
 
         {/* Technician */}
         <Route path="/technician/dashboard" element={
           <ProtectedRoute allowedRoles={['technician']} auth={auth}>
-            <TechnicianPlaceholder />
+            <TechnicianDashboard />
           </ProtectedRoute>
         } />
 

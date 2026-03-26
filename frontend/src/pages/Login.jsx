@@ -6,7 +6,7 @@ import { Eye, EyeOff, Mail, Lock } from 'lucide-react';
 const getRoleHome = (role) => {
   if (role === 'admin') return '/admin/dashboard';
   if (role === 'technician') return '/technician/dashboard';
-  return '/home';
+  return '/';
 };
 
 const Login = () => {
@@ -37,12 +37,6 @@ const Login = () => {
         localStorage.setItem('user', JSON.stringify(user));
         window.dispatchEvent(new Event('auth-changed'));
 
-        // Only technicians are required to reset on first login.
-        if (user.role === 'technician' && user.first_login) {
-          navigate('/reset-password', { replace: true });
-          return;
-        }
-
         navigate(getRoleHome(user.role), { replace: true });
       }
     } catch (err) {
@@ -53,7 +47,7 @@ const Login = () => {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center py-12 px-4">
       <div className="w-full max-w-md">
         {/* Card */}
         <div className="bg-white rounded-2xl shadow-lg p-8">

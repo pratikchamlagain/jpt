@@ -1,8 +1,11 @@
 ﻿import { useState, useEffect, useRef } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, X, CheckCircle, AlertCircle, Users, Briefcase, DollarSign, Lock, User, XCircle, Shuffle } from 'lucide-react';
 import { adminAPI } from '../../../services/api';
+import { getSocket } from '../../../services/socket';
 
 const NotificationsDropdown = () => {
+  const navigate = useNavigate();
   const [isOpen, setIsOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -25,6 +28,7 @@ const NotificationsDropdown = () => {
       payment_received: DollarSign,
       payment_failed: AlertCircle,
       new_review: CheckCircle,
+      support_ticket: Bell,
     };
     return iconMap[type] || Bell;
   };
@@ -45,6 +49,7 @@ const NotificationsDropdown = () => {
       payment_received: 'green',
       payment_failed: 'red',
       new_review: 'yellow',
+      support_ticket: 'blue',
     };
     return colorMap[type] || 'blue';
   };
@@ -76,7 +81,6 @@ const NotificationsDropdown = () => {
         const notifs = response.data.data || [];
         setNotifications(notifs);
         setUnreadCount(notifs.filter(n => !n.is_read).length);
-        console.log('✅ Fetched', notifs.length, 'notifications');
       }
     } catch (error) {
       console.error('❌ Error fetching notifications:', error);
@@ -89,8 +93,8 @@ const NotificationsDropdown = () => {
   useEffect(() => {
     fetchNotifications();
     
-    // Faster refresh so new notifications appear sooner.
-    const interval = setInterval(() => fetchNotifications(true), 10000);
+    // Fast fallback refresh; socket still handles near-instant updates.
+    const interval = setInterval(() => fetchNotifications(true), 3000);
     return () => clearInterval(interval);
   }, []);
 
@@ -99,6 +103,16 @@ const NotificationsDropdown = () => {
       fetchNotifications();
     }
   }, [isOpen]);
+
+  useEffect(() => {
+    const socket = getSocket();
+    if (!socket) return;
+
+    const onNotification = () => fetchNotifications(true);
+    socket.on('notification:new', onNotification);
+
+    return () => socket.off('notification:new', onNotification);
+  }, []);
 
   useEffect(() => {
     const handleWindowFocus = () => fetchNotifications(true);
@@ -117,6 +131,19 @@ const NotificationsDropdown = () => {
       setUnreadCount(prev => Math.max(0, prev - 1));
     } catch (error) {
       console.error('Error marking notification as read:', error);
+    }
+  };
+
+  const handleNotificationClick = async (notif) => {
+    if (!notif) return;
+
+    if (!notif.is_read) {
+      await markAsRead(notif.id);
+    }
+
+    if (notif.link) {
+      navigate(notif.link);
+      setIsOpen(false);
     }
   };
 
@@ -184,11 +211,11 @@ const NotificationsDropdown = () => {
             <div className="p-4 border-b border-gray-200 flex items-center justify-between">
               <div>
                 <h3 className="text-gray-800 font-bold text-lg">Notifications</h3>
-                <p className="text-gray-500 text-xs">{unreadCount} unread</p>
+                <p className="text-gray-700 text-sm font-medium">{unreadCount} unread</p>
               </div>
               <button
                 onClick={() => setIsOpen(false)}
-                className="text-gray-500 hover:text-gray-700 transition-colors"
+                className="text-gray-700 hover:text-gray-900 transition-colors"
               >
                 <X size={20} />
               </button>
@@ -203,10 +230,10 @@ const NotificationsDropdown = () => {
                 >
                   Mark all as read
                 </button>
-                <span className="text-gray-400">•</span>
+                <span className="text-gray-600">•</span>
                 <button
                   onClick={clearAll}
-                  className="text-xs text-gray-500 hover:text-gray-700 font-medium"
+                  className="text-sm text-gray-700 hover:text-gray-900 font-medium"
                 >
                   Clear all
                 </button>
@@ -218,15 +245,15 @@ const NotificationsDropdown = () => {
               {loading && (
                 <div className="p-8 text-center">
                   <Bell size={48} className="mx-auto text-gray-300 mb-3 animate-pulse" />
-                  <p className="text-gray-500 text-sm">Loading...</p>
+                  <p className="text-gray-700 text-sm font-medium">Loading...</p>
                 </div>
               )}
               
               {!loading && notifications.length === 0 ? (
                 <div className="p-8 text-center">
                   <Bell size={48} className="mx-auto text-gray-300 mb-3" />
-                  <p className="text-gray-500 text-sm">No notifications</p>
-                  <p className="text-gray-400 text-xs mt-1">You're all caught up!</p>
+                  <p className="text-gray-700 text-sm font-medium">No notifications</p>
+                  <p className="text-gray-600 text-sm mt-1">You're all caught up!</p>
                 </div>
               ) : (
                 <div className="divide-y divide-gray-100">
@@ -236,7 +263,7 @@ const NotificationsDropdown = () => {
                     return (
                       <div
                         key={notif.id}
-                        onClick={() => !notif.is_read && markAsRead(notif.id)}
+                        onClick={() => handleNotificationClick(notif)}
                         className={`p-4 hover:bg-gray-50 transition-colors cursor-pointer ${
                           !notif.is_read ? 'bg-blue-50/40' : ''
                         }`}
@@ -256,7 +283,7 @@ const NotificationsDropdown = () => {
                               )}
                             </div>
                             <p className="text-gray-700 text-sm mt-1">{notif.message}</p>
-                            <p className="text-gray-500 text-xs mt-2">{formatTime(notif.created_at)}</p>
+                            <p className="text-gray-700 text-sm mt-2">{formatTime(notif.created_at)}</p>
                           </div>
                         </div>
                       </div>

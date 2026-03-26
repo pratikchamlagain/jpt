@@ -13,7 +13,6 @@ const Profile = () => {
     name: '',
     email: '',
     phone: '',
-    address: '',
   });
   const [passwordData, setPasswordData] = useState({
     currentPassword: '',
@@ -41,7 +40,6 @@ const Profile = () => {
       name: user.name || '',
       email: user.email || '',
       phone: user.phone || '',
-      address: user.address || '',
     });
 
     if (user.profile_image) {
@@ -83,9 +81,8 @@ const Profile = () => {
 
     try {
       const formData = new FormData();
-      formData.append('name', profileData.name);
+      formData.append('email', profileData.email);
       formData.append('phone', profileData.phone);
-      formData.append('address', profileData.address);
       if (profileImage) formData.append('profile_image', profileImage);
 
       const response = await customerAPI.updateProfile(formData);
@@ -202,14 +199,14 @@ const Profile = () => {
                     type="text"
                     name="name"
                     value={profileData.name}
-                    onChange={handleProfileChange}
-                    className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-800"
-                    required
+                    className="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                    readOnly
                   />
                 </div>
+                <p className="text-gray-400 text-xs mt-1">Name is permanent and cannot be changed</p>
               </div>
 
-              {/* Email (read only) */}
+              {/* Email (editable) */}
               <div>
                 <label className="block text-gray-700 text-sm font-semibold mb-2">
                   Email Address
@@ -218,12 +215,13 @@ const Profile = () => {
                   <Mail size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                   <input
                     type="email"
+                    name="email"
                     value={profileData.email}
-                    className="w-full pl-9 pr-4 py-3 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
-                    readOnly
+                    onChange={handleProfileChange}
+                    className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-800"
                   />
                 </div>
-                <p className="text-gray-400 text-xs mt-1">Email cannot be changed</p>
+                <p className="text-gray-400 text-xs mt-1">Email can be changed to your active address</p>
               </div>
 
               {/* Phone */}
@@ -244,23 +242,6 @@ const Profile = () => {
                 </div>
               </div>
 
-              {/* Address */}
-              <div>
-                <label className="block text-gray-700 text-sm font-semibold mb-2">
-                  Address
-                </label>
-                <div className="relative">
-                  <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                  <input
-                    type="text"
-                    name="address"
-                    value={profileData.address}
-                    onChange={handleProfileChange}
-                    placeholder="Your address"
-                    className="w-full pl-9 pr-4 py-3 border border-gray-300 rounded-lg focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100 transition text-gray-800"
-                  />
-                </div>
-              </div>
             </div>
 
             <button

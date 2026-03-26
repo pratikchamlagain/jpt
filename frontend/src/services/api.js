@@ -57,6 +57,7 @@ export const customerAPI = {
     return api.post('/customer/bookings', data, config);
   },
   getMyBookings: () => api.get('/customer/bookings'),
+  getMyPaymentHistory: () => api.get('/customer/payments'),
   cancelBooking: (id) => api.put(`/customer/bookings/${id}/cancel`),
 
   // Profile
@@ -68,7 +69,7 @@ export const customerAPI = {
 
   // Notifications
   getNotifications: (limit = 20) =>
-    api.get('/customer/notifications', { params: { limit } }),
+    api.get('/customer/notifications', { params: { limit, t: Date.now() } }),
   markNotificationRead: (id) => api.put(`/customer/notifications/${id}/read`),
   markAllNotificationsRead: () => api.put('/customer/notifications/read-all'),
 };
@@ -110,9 +111,52 @@ export const adminAPI = {
   updateService: (id, data) => api.put(`/admin/services/${id}`, data),
   deleteService: (id) => api.delete(`/admin/services/${id}`),
   getRevenueStats: () => api.get('/admin/revenue'),
-  getMonthlyRevenue: () => api.get('/admin/revenue/monthly'),
+  getMonthlyRevenue: (params) => api.get('/admin/revenue/monthly', { params }),
+  getFinanceOverview: (params) => api.get('/admin/finance/overview', { params }),
+  getPaymentHistory: (params) => api.get('/admin/payments', { params }),
+  getPayoutSettlements: (params) => api.get('/admin/payout-settlements', { params }),
+  markPayoutSettled: (data) => api.post('/admin/payout-settlements/settle', data),
   getAllReviews: () => api.get('/admin/reviews'),
   deleteReview: (id) => api.delete(`/admin/reviews/${id}`),
+};
+
+// ─── Technician ───────────────────────────────────────────────────────────────
+export const technicianAPI = {
+  getDashboard: () => api.get('/technician/dashboard'),
+  getAvailableJobs: () => api.get('/technician/jobs/available'),
+  getMyJobs: () => api.get('/technician/jobs/my'),
+  getCompletedJobs: () => api.get('/technician/jobs/completed'),
+  getClosedJobs: () => api.get('/technician/jobs/closed'),
+  getEarnings: () => api.get('/technician/earnings'),
+  acceptJob: (id) => api.post(`/technician/jobs/${id}/accept`),
+  startJob: (id) => api.post(`/technician/jobs/${id}/start`),
+  completeJob: (id) => api.post(`/technician/jobs/${id}/complete`),
+  getProfile: () => api.get('/technician/profile'),
+  updateProfile: (data) => api.put('/technician/profile', data),
+  changePassword: (data) => api.put('/technician/change-password', data),
+  getNotifications: (limit = 20) => api.get('/technician/notifications', { params: { limit } }),
+  markNotificationRead: (id) => api.put(`/technician/notifications/${id}/read`),
+  markAllNotificationsRead: () => api.put('/technician/notifications/read-all'),
+};
+
+export const messagesAPI = {
+  getConversations: () => api.get('/messages/conversations'),
+  getConversationMessages: (id) => api.get(`/messages/conversations/${id}/messages`),
+  sendMessage: (id, message) => api.post(`/messages/conversations/${id}/messages`, { message }),
+  getSupportTechnicians: () => api.get('/messages/support/technicians'),
+  getSupportConversations: () => api.get('/messages/support/conversations'),
+  createSupportConversation: (technicianId) => api.post(`/messages/support/conversations/${technicianId}`),
+  getSupportConversationMessages: (id) => api.get(`/messages/support/conversations/${id}/messages`),
+  sendSupportMessage: (id, message) => api.post(`/messages/support/conversations/${id}/messages`, { message }),
+};
+
+export const paymentAPI = {
+  getPaymentForBooking: (bookingId) => api.get(`/payments/booking/${bookingId}`),
+  prepareBookingPayment: (bookingId) => api.post(`/payments/booking/${bookingId}/prepare`),
+  initiateEsewa: (bookingId) => api.post('/payments/esewa/initiate', { bookingId }),
+  verifyEsewa: (payload) => api.post('/payments/esewa/verify', payload),
+  initiateKhalti: (bookingId) => api.post('/payments/khalti/initiate', { bookingId }),
+  verifyKhalti: (payload) => api.post('/payments/khalti/verify', payload),
 };
 
 export default api;

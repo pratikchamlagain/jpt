@@ -53,6 +53,18 @@ const AllJobs = () => {
     return map[status] || 'bg-gray-100 text-gray-700';
   };
 
+  const formatStatusLabel = (status) => {
+    const labels = {
+      pending: 'Pending',
+      accepted: 'Accepted',
+      'in-progress': 'In Progress',
+      completed: 'Completed',
+      cancelled: 'Cancelled',
+      all: 'All',
+    };
+    return labels[status] || status;
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center h-full">
@@ -80,7 +92,7 @@ const AllJobs = () => {
                   : 'bg-white border border-gray-200 text-gray-700 hover:bg-gray-100'
               }`}
             >
-              {status.charAt(0).toUpperCase() + status.slice(1)}
+              {formatStatusLabel(status)}
             </button>
           ))}
         </div>
@@ -94,7 +106,7 @@ const AllJobs = () => {
 
       {jobs.length === 0 ? (
         <div className="admin-card p-12 text-center">
-          <p className="text-gray-600 text-lg">No jobs found</p>
+          <p className="text-gray-800 text-lg">No jobs found</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -111,9 +123,9 @@ const AllJobs = () => {
                       <h3 className="text-xl font-semibold text-gray-800">
                         {job.service?.icon} {job.service?.name || 'Service'}
                       </h3>
-                      <span className="text-gray-500 text-sm">#{job.id}</span>
+                      <span className="text-gray-700 text-sm font-medium">#{job.id}</span>
                       <span className={`admin-chip ${getStatusColor(job.status)}`}>
-                        {job.status}
+                        {formatStatusLabel(job.status)}
                       </span>
                     </div>
 
@@ -133,17 +145,17 @@ const AllJobs = () => {
                       <div>
                         <p className="mb-1 flex items-center gap-2">
                           <Phone size={13} className="flex-shrink-0" />
-                          {job.customer?.phone || '—'}
+                          <span><strong className="text-gray-800">Contact Number:</strong> {job.customer?.phone || '—'}</span>
                         </p>
                         <p className="mb-1 flex items-center gap-2">
                           <MapPin size={13} className="flex-shrink-0" />
-                          <span className="truncate">{job.location || '—'}</span>
+                          <span className="truncate"><strong className="text-gray-800">Location:</strong> {job.location || '—'}</span>
                         </p>
                       </div>
                     </div>
 
                     {job.description && (
-                      <p className="text-gray-500 text-xs mt-1 truncate">
+                      <p className="text-gray-700 text-sm font-medium mt-1 truncate">
                         Note: {job.description}
                       </p>
                     )}
@@ -196,7 +208,7 @@ const AllJobs = () => {
                       style={{ width: `${getStatusProgress(job.status)}%` }}
                     />
                   </div>
-                  <div className="flex items-center justify-between text-xs text-gray-500">
+                  <div className="flex items-center justify-between text-sm text-gray-700 font-medium">
                     {['pending', 'accepted', 'in-progress', 'completed'].map((s) => (
                       <span
                         key={s}
@@ -206,7 +218,7 @@ const AllJobs = () => {
                             : ''
                         }
                       >
-                        {s.charAt(0).toUpperCase() + s.slice(1).replace('-', ' ')}
+                        {formatStatusLabel(s)}
                       </span>
                     ))}
                   </div>

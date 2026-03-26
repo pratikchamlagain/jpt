@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const { User, Notification } = require('../models');
+const { Op } = require('sequelize');
 const jwt = require('jsonwebtoken');
 const { sendEmail } = require('../utils/emailService');
 
@@ -27,9 +28,10 @@ const generatePasswordResetToken = (userId) => {
 router.post('/register', async (req, res) => {
   try {
     const { name, email, password, phone, address, role } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
     // Check if user already exists
-    const existingUser = await User.findOne({ where: { email } });
+    const existingUser = await User.findOne({ where: { email: { [Op.iLike]: normalizedEmail } } });
     if (existingUser) {
       return res.status(400).json({ 
         success: false, 
@@ -40,7 +42,7 @@ router.post('/register', async (req, res) => {
     // Create new user (password will be hashed automatically by model hook)
     const user = await User.create({
       name,
-      email,
+      email: normalizedEmail,
       password,
       phone,
       address,
@@ -102,9 +104,10 @@ router.post('/register', async (req, res) => {
 router.post('/login', async (req, res) => {
   try {
     const { email, password } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
     // Validate input
-    if (!email || !password) {
+    if (!normalizedEmail || !password) {
       return res.status(400).json({ 
         success: false, 
         message: 'Email and password are required' 
@@ -112,7 +115,7 @@ router.post('/login', async (req, res) => {
     }
 
     // Find user by email
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({ where: { email: { [Op.iLike]: normalizedEmail } } });
     if (!user) {
       return res.status(401).json({ 
         success: false, 
@@ -172,15 +175,16 @@ router.post('/login', async (req, res) => {
 router.post('/forgot-password', async (req, res) => {
   try {
     const { email } = req.body;
+    const normalizedEmail = String(email || '').trim().toLowerCase();
 
-    if (!email) {
+    if (!normalizedEmail) {
       return res.status(400).json({
         success: false,
         message: 'Email is required'
       });
     }
 
-    const user = await User.findOne({ where: { email } });
+    const user = await User.findOne({ where: { email: { [Op.iLike]: normalizedEmail } } });
 
     if (user) {
       const resetToken = generatePasswordResetToken(user.id);

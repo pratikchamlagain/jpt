@@ -1,5 +1,4 @@
-const { User, Service, Booking, Notification } = require('../models');
-const bcrypt = require('bcryptjs');
+const { User, Service, Booking, Notification, Payment } = require('../models');
 const path = require('path');
 const fs = require('fs');
 
@@ -69,6 +68,20 @@ const createBooking = async (req, res) => {
       is_read: false,
     });
 
+      const io = req.app.get('io');
+      if (io) {
+        io.to(`user_${customerId}`).emit('notification:new', {
+          type: 'booking_confirmed',
+          title: 'Booking Confirmed',
+          message: `Your booking for ${service.name} on ${booking_date} has been confirmed. We are assigning a technician.`,
+        });
+        io.to('role_admin').emit('notification:new', {
+          type: 'job_created',
+          title: 'New Booking Request',
+          message: `A new ${service.name} booking was created by customer #${customerId}.`,
+        });
+      }
+
     // Return booking with service info
     const fullBooking = await Booking.findByPk(booking.id, {
       include: [
@@ -103,7 +116,13 @@ const getMyBookings = async (req, res) => {
         {
           model: User,
           as: 'technician',
-          attributes: ['id', 'name', 'phone', 'profile_image', 'rating'],
+          attributes: ['id', 'name', 'phone', 'profile_image', 'address'],
+          required: false,
+        },
+        {
+          model: Payment,
+          as: 'payment',
+          attributes: ['id', 'amount', 'status', 'payment_method', 'platform_fee', 'technician_amount', 'transaction_id'],
           required: false,
         },
       ],
@@ -116,6 +135,74 @@ const getMyBookings = async (req, res) => {
     });
   } catch (error) {
     console.error('Get my bookings error:', error);
+    return res.status(500).json({ success: false, message: 'Server error' });
+  }
+};
+
+// ─── Get Customer Payment History ───────────────────────────────────────────
+const getMyPaymentHistory = async (req, res) => {
+  try {
+    const customerId = req.user.id;
+
+    const payments = await Payment.findAll({
+      include: [
+        {
+          model: Booking,
+          as: 'booking',
+          where: { customer_id: customerId },
+          attributes: ['id', 'booking_date', 'booking_time', 'status', 'location'],
+          include: [
+            {
+              model: Service,
+              as: 'service',
+              attributes: ['id', 'name', 'icon'],
+            },
+            {
+              model: User,
+              as: 'technician',
+              attributes: ['id', 'name', 'phone'],
+              required: false,
+            },
+          ],
+        },
+      ],
+      order: [['created_at', 'DESC']],
+    });
+
+    // Keep one effective payment row per booking. If multiple attempts exist,
+    // prefer completed over pending/failed and then the newest record.
+    const priority = { completed: 3, pending: 2, refunded: 1, failed: 0 };
+    const byBooking = new Map();
+
+    payments.forEach((payment) => {
+      const bookingId = payment.booking?.id;
+      if (!bookingId) {
+        return;
+      }
+
+      const existing = byBooking.get(bookingId);
+      if (!existing) {
+        byBooking.set(bookingId, payment);
+        return;
+      }
+
+      const currentPriority = priority[String(payment.status || '').toLowerCase()] ?? -1;
+      const existingPriority = priority[String(existing.status || '').toLowerCase()] ?? -1;
+      const currentCreated = new Date(payment.created_at || 0).getTime();
+      const existingCreated = new Date(existing.created_at || 0).getTime();
+
+      if (currentPriority > existingPriority || (currentPriority === existingPriority && currentCreated > existingCreated)) {
+        byBooking.set(bookingId, payment);
+      }
+    });
+
+    const effectivePayments = Array.from(byBooking.values()).sort(
+      (a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0)
+    );
+
+    return res.json({ success: true, data: effectivePayments });
+  } catch (error) {
+    console.error('Get customer payment history error:', error);
     return res.status(500).json({ success: false, message: 'Server error' });
   }
 };
@@ -168,6 +255,22 @@ const cancelBooking = async (req, res) => {
       });
     }
 
+    const io = req.app.get('io');
+    if (io) {
+      io.to(`user_${customerId}`).emit('notification:new', {
+        type: 'booking_cancelled',
+        title: 'Booking Cancelled',
+        message: `Your booking for ${booking.service?.name} has been cancelled.`,
+      });
+      if (booking.technician_id) {
+        io.to(`user_${booking.technician_id}`).emit('notification:new', {
+          type: 'job_cancelled',
+          title: 'Job Cancelled',
+          message: `The booking for ${booking.service?.name} has been cancelled by the customer.`,
+        });
+      }
+    }
+
     return res.json({
       success: true,
       message: 'Booking cancelled successfully',
@@ -182,7 +285,7 @@ const cancelBooking = async (req, res) => {
 const updateProfile = async (req, res) => {
   try {
     const userId = req.user.id;
-    const { name, phone, address } = req.body;
+    const { email, phone } = req.body;
 
     const user = await User.findByPk(userId);
     if (!user) {
@@ -190,9 +293,15 @@ const updateProfile = async (req, res) => {
     }
 
     const updates = {};
-    if (name && name.trim()) updates.name = name.trim();
+    if (email && email.trim()) updates.email = email.trim().toLowerCase();
     if (phone && phone.trim()) updates.phone = phone.trim();
-    if (address !== undefined) updates.address = address.trim();
+
+    if (updates.email && updates.email !== user.email) {
+      const existing = await User.findOne({ where: { email: updates.email } });
+      if (existing && existing.id !== user.id) {
+        return res.status(409).json({ success: false, message: 'Email already in use' });
+      }
+    }
 
     // Handle profile image upload
     if (req.file) {
@@ -267,8 +376,7 @@ const changePassword = async (req, res) => {
       });
     }
 
-    const hashedPassword = await bcrypt.hash(newPassword, 10);
-    await user.update({ password: hashedPassword });
+    await user.update({ password: newPassword });
 
     // Notification
     await Notification.create({
@@ -357,6 +465,7 @@ module.exports = {
   getServices,
   createBooking,
   getMyBookings,
+  getMyPaymentHistory,
   cancelBooking,
   updateProfile,
   changePassword,
